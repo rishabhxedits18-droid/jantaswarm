@@ -22,13 +22,14 @@
         </span>
       </a>
       <nav class="nav-links" aria-label="Main navigation">
-        <a href="#fact-checks">Fact-Check Desk</a>
-        <a href="#ministries">Ministries &amp; Kits</a>
-        <a href="#civic-tools">Action &amp; Tools</a>
+        <a href="#fact-checks">Fact Checks</a>
+        <a href="#democracy-watch">Promises &amp; Audits</a>
+        <a href="#ministries">Ministries</a>
+        <a href="#civic-tools">Tools &amp; Escalation</a>
+        <a href="#zero-vault">Zero-₹ Vault</a>
         <a href="#citizen-id">Citizen ID</a>
-        <a href="#manifesto">Manifesto</a>
-        <button type="button" id="open-submit-btn">+ Submit Claim / Tip</button>
-        <a href="/admin" class="btn btn-sm btn-dark">Admin Panel</a>
+        <button type="button" id="open-submit-btn">+ Submit</button>
+        <a href="/admin" class="btn btn-sm btn-dark">Admin</a>
       </nav>
     </div>
   </header>
@@ -39,7 +40,7 @@
         <div>
           <div class="kicker">
             <span class="live-dot"></span>
-            <span>People-Powered Truth &amp; Survival Hub</span>
+            <span>People-Powered Truth, Survival &amp; Democracy Hub</span>
           </div>
           <h1 id="hero-title">Verify the noise. Fix your life. Save democracy.</h1>
           <p class="hero-lead" id="hero-tagline">
@@ -47,40 +48,48 @@
           </p>
           <div class="hero-actions">
             <a href="#citizen-id" class="btn btn-primary">Mint Free Citizen ID</a>
-            <a href="#fact-checks" class="btn">Read Fact-Check Desk</a>
-            <button type="button" class="btn btn-teal" id="hero-submit-btn">Request a Fact Check</button>
+            <a href="#fact-checks" class="btn">Fact-Check Desk</a>
+            <button type="button" class="btn btn-panic" id="hero-panic-btn">Help Me Right Now</button>
           </div>
           <div class="search-box">
             <input
               type="search"
               id="global-search"
-              placeholder="Search anything: RTI, exam leak, fake jobs, taxes, burnout..."
-              aria-label="Search fact checks, survival kits, and action packs"
+              placeholder="Search anything: RTI, exam leak, fake jobs, rent bond, bank refund..."
+              aria-label="Search fact checks, promises, survival kits, vault, and action packs"
             />
             <button type="button" class="btn btn-sm btn-dark" id="clear-search-btn">Clear</button>
           </div>
         </div>
 
-        <aside class="stats-panel" aria-label="Swarm live statistics">
-          <div class="section-tag">Live Swarm Telemetry</div>
-          <h3 style="margin: 0.2rem 0 0.85rem; font-size: 1.15rem;">Built by citizens, zero guru paywalls</h3>
-          <div class="stats-grid">
-            <div class="stat-card">
-              <div class="stat-num" id="stat-members">0</div>
-              <div class="stat-label">Swarm Citizens</div>
+        <aside class="stats-panel" aria-label="Swarm live statistics and pulse poll">
+          <div>
+            <div class="section-tag">Live Swarm Telemetry</div>
+            <div class="stats-grid" style="margin-top: 0.5rem;">
+              <div class="stat-card">
+                <div class="stat-num" id="stat-members">0</div>
+                <div class="stat-label">Swarm Citizens</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-num" id="stat-facts">0</div>
+                <div class="stat-label">Fact Checks</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-num" id="stat-audits">0</div>
+                <div class="stat-label">Civic Audits</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-num" id="stat-vault">0</div>
+                <div class="stat-label">Free Vault Links</div>
+              </div>
             </div>
-            <div class="stat-card">
-              <div class="stat-num" id="stat-facts">0</div>
-              <div class="stat-label">Fact Checks</div>
-            </div>
-            <div class="stat-card">
-              <div class="stat-num" id="stat-kits">0</div>
-              <div class="stat-label">Survival Kits</div>
-            </div>
-            <div class="stat-card">
-              <div class="stat-num" id="stat-packs">0</div>
-              <div class="stat-label">Action Packs</div>
-            </div>
+          </div>
+
+          <div class="poll-box" id="live-poll-box" style="display: none;">
+            <div class="section-tag">Live Civic Pulse Poll</div>
+            <div id="poll-question" style="font-weight: 800; font-size: 0.94rem; margin-top: 0.2rem;"></div>
+            <div id="poll-options"></div>
+            <div id="poll-total" style="font-family: var(--font-mono); font-size: 0.72rem; color: var(--muted); margin-top: 0.45rem;"></div>
           </div>
         </aside>
       </div>
@@ -93,7 +102,7 @@
           <div>
             <div class="section-tag">Ministry of Democracy &amp; Truth</div>
             <h2>The People's Fact-Check Desk</h2>
-            <p class="section-sub">Viral claims checked against primary documents, public data, and receipts. Updated live by verified admins.</p>
+            <p class="section-sub">Download 1-click PNG Posters for WhatsApp/Instagram or generate a calm Myth-Buster reply.</p>
           </div>
           <button type="button" class="btn btn-sm" id="fc-submit-trigger">Spot a Rumor? Submit It</button>
         </div>
@@ -110,7 +119,27 @@
       </div>
     </section>
 
-    <!-- 2. MINISTRIES & ANTI-GURU SURVIVAL KITS -->
+    <!-- 2. PROMISES TRACKER & CO-SIGNABLE CIVIC AUDITS -->
+    <section id="democracy-watch">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <div class="section-tag">Saving Democracy &amp; Receipts</div>
+            <h2>Promise Tracker &amp; Co-Signable Civic Audits</h2>
+            <p class="section-sub">Track public deadlines against receipts, or report a local/systemic failure so others can co-sign (+1 Happened To Me).</p>
+          </div>
+          <button type="button" class="btn btn-sm btn-primary" id="open-audit-modal-btn">+ File a Civic Audit</button>
+        </div>
+
+        <h3 style="margin: 0 0 0.75rem;">Public Promise &amp; Deadline Tracker</h3>
+        <div class="card-grid" id="promises-grid" style="margin-bottom: 2rem;"></div>
+
+        <h3 style="margin: 0 0 0.75rem;">Citizen Audits — Click "+1 Happened To Me" to Escalate</h3>
+        <div class="card-grid" id="audits-grid"></div>
+      </div>
+    </section>
+
+    <!-- 3. MINISTRIES & ANTI-GURU SURVIVAL KITS -->
     <section id="ministries">
       <div class="container">
         <div class="section-header">
@@ -126,14 +155,14 @@
       </div>
     </section>
 
-    <!-- 3. CIVIC ACTION PACKS & MICRO-TOOLS -->
+    <!-- 4. CIVIC ACTION PACKS & 6-IN-1 SUPER-TOOLS -->
     <section id="civic-tools">
       <div class="container">
         <div class="section-header">
           <div>
-            <div class="section-tag">Receipts &amp; Everyday Micro-Tools</div>
-            <h2>Civic Action Packs &amp; Utility Desk</h2>
-            <p class="section-sub">Turn frustration into action: legal/RTI templates, voter checklists, a 10-minute focus sprint timer, and a survival budget splitter.</p>
+            <div class="section-tag">Receipts, Scanners &amp; Escalation</div>
+            <h2>Civic Action Packs &amp; 6-in-1 Utility Kit</h2>
+            <p class="section-sub">Build an RTI, scan job offers &amp; rent clauses for traps, find who has legal power, or draft calm WhatsApp myth-busters.</p>
           </div>
         </div>
 
@@ -144,9 +173,12 @@
             <div class="section-tag">Interactive Browser Tools</div>
             <h3 style="margin: 0.2rem 0 0.85rem;">Instant People's Utility Kit</h3>
             <div class="tool-tabs">
-              <button type="button" class="pill-btn active" data-tool="rti">RTI / Grievance Builder</button>
-              <button type="button" class="pill-btn" data-tool="timer">10-Min Bare Minimum Timer</button>
-              <button type="button" class="pill-btn" data-tool="budget">Survival Budget Splitter</button>
+              <button type="button" class="pill-btn active" data-tool="rti">RTI Builder</button>
+              <button type="button" class="pill-btn" data-tool="scanner">Offer / Rent Scanner</button>
+              <button type="button" class="pill-btn" data-tool="escalation">Escalation Ladder</button>
+              <button type="button" class="pill-btn" data-tool="mythbuster">WhatsApp Myth Buster</button>
+              <button type="button" class="pill-btn" data-tool="timer">10-Min Timer</button>
+              <button type="button" class="pill-btn" data-tool="budget">Budget Split</button>
             </div>
 
             <!-- Tool 1: RTI Builder -->
@@ -174,7 +206,48 @@
               </div>
             </div>
 
-            <!-- Tool 2: 10-Min Timer -->
+            <!-- Tool 2: Offer / Rent Red-Flag Scanner -->
+            <div id="tool-scanner" class="tool-pane" style="display: none;">
+              <div class="form-group">
+                <label for="scan-text">Paste Job Offer, Internship Email, or Rent Clause</label>
+                <textarea class="form-control" id="scan-text" style="min-height: 115px;" placeholder="e.g. Pay ₹1,500 refundable training deposit on Telegram, 24-month bond, full security deposit forfeited if leaving early..."></textarea>
+              </div>
+              <div style="display: flex; gap: 0.45rem; flex-wrap: wrap; margin-bottom: 0.7rem;">
+                <button type="button" class="btn btn-sm btn-primary" id="run-scan-btn">Scan for Red Flags</button>
+                <button type="button" class="btn btn-sm" id="sample-scan-btn">Load Sample Trap</button>
+              </div>
+              <div id="scan-results"></div>
+            </div>
+
+            <!-- Tool 3: Escalation Ladder -->
+            <div id="tool-escalation" class="tool-pane" style="display: none;">
+              <div class="form-group">
+                <label for="esc-problem">Pick Your Exact Problem</label>
+                <select class="form-control" id="esc-problem">
+                  <option value="bank">Bank / UPI Failed Refund or Illegal Fee</option>
+                  <option value="landlord">Landlord Refusing Security Deposit</option>
+                  <option value="job">Fake Job Scam or Unpaid Salary</option>
+                  <option value="college">College Withholding Original Marksheet / Fee Dispute</option>
+                  <option value="civic">Municipal Road / Water / Garbage Ignored</option>
+                </select>
+              </div>
+              <div id="esc-output"></div>
+            </div>
+
+            <!-- Tool 4: WhatsApp Myth Buster -->
+            <div id="tool-mythbuster" class="tool-pane" style="display: none;">
+              <div class="form-group">
+                <label for="mb-claim">The Forwarded Claim / Rumor</label>
+                <input class="form-control" id="mb-claim" placeholder="e.g. Citizens cannot file RTI online anymore" />
+              </div>
+              <div class="form-group">
+                <label for="mb-truth">Verified Fact + Source Link</label>
+                <textarea class="form-control" id="mb-truth" placeholder="e.g. You can file online at rtionline.gov.in for ₹10 under RTI Act 2005."></textarea>
+              </div>
+              <div id="mb-output" style="display: grid; gap: 0.7rem;"></div>
+            </div>
+
+            <!-- Tool 5: 10-Min Timer -->
             <div id="tool-timer" class="tool-pane" style="display: none;">
               <div class="form-group">
                 <label for="sprint-task">Your Ugly 10% Task Right Now</label>
@@ -188,7 +261,7 @@
               </div>
             </div>
 
-            <!-- Tool 3: Budget Splitter -->
+            <!-- Tool 6: Budget Splitter -->
             <div id="tool-budget" class="tool-pane" style="display: none;">
               <div class="form-group">
                 <label for="budget-income">Monthly Take-Home / Allowance (₹ or $)</label>
@@ -209,14 +282,29 @@
       </div>
     </section>
 
-    <!-- 4. CITIZEN ID STUDIO & SWARM ROSTER -->
+    <!-- 5. THE ZERO-RUPEE VAULT -->
+    <section id="zero-vault">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <div class="section-tag">100% Free Resource Directory</div>
+            <h2>The Zero-Rupee Vault</h2>
+            <p class="section-sub">Verified official portals, free legal aid, ombudsmen, and free skills—zero paywalls, zero influencer upsells.</p>
+          </div>
+        </div>
+        <div class="filter-row" id="vault-filters"></div>
+        <div class="card-grid" id="vault-grid"></div>
+      </div>
+    </section>
+
+    <!-- 6. CITIZEN ID STUDIO & LEADERBOARD -->
     <section id="citizen-id">
       <div class="container">
         <div class="section-header">
           <div>
             <div class="section-tag">Join The Swarm</div>
             <h2>Mint Your Official Citizen ID Card</h2>
-            <p class="section-sub">Free forever. Pick a Ministry, claim an honest satirical title, download your PNG card, and join the live roster.</p>
+            <p class="section-sub">Pick a mascot emblem, claim an honest satirical title, download your PNG pass, and rep your city on the leaderboard.</p>
           </div>
         </div>
 
@@ -228,7 +316,7 @@
             </div>
             <div class="form-group">
               <label for="m-location">City / State</label>
-              <input class="form-control" id="m-location" maxlength="80" placeholder="e.g. Delhi / Anywhere" />
+              <input class="form-control" id="m-location" maxlength="80" placeholder="e.g. Delhi / Pune, MH" />
             </div>
             <div class="form-group">
               <label for="m-ministry">Ministry Department</label>
@@ -237,6 +325,17 @@
                 <option>Ministry of Being Broke</option>
                 <option>Ministry of Confusing Paperwork</option>
                 <option>Ministry of Burnt-Out Brains</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="m-avatar">Mascot Seal</label>
+              <select class="form-control" id="m-avatar">
+                <option value="shield">🛡️ Civic Shield</option>
+                <option value="roach">🪳 Unkillable Survivor</option>
+                <option value="owl">🦉 Night Fact-Watcher</option>
+                <option value="megaphone">📣 Truth Megaphone</option>
+                <option value="chai">☕ Chai &amp; Receipts</option>
+                <option value="scales">⚖️ Citizen Justice</option>
               </select>
             </div>
             <div class="form-group">
@@ -272,11 +371,14 @@
                 <div class="id-code" id="card-code">JSW-2026-PREVIEW</div>
               </div>
               <div class="id-body">
-                <div>
-                  <div class="id-name" id="card-name">Citizen Name</div>
-                  <div class="id-title" id="card-title">Minister of Naps &amp; Deadlines</div>
-                  <div class="id-meta" id="card-ministry">Ministry of Democracy &amp; Truth</div>
-                  <div class="id-meta" id="card-location">Earth / Online</div>
+                <div style="display:flex;gap:0.85rem;align-items:center;">
+                  <div class="id-avatar-badge" id="card-avatar">🛡️</div>
+                  <div>
+                    <div class="id-name" id="card-name">Citizen Name</div>
+                    <div class="id-title" id="card-title">Minister of Naps &amp; Deadlines</div>
+                    <div class="id-meta" id="card-ministry">Ministry of Democracy &amp; Truth</div>
+                    <div class="id-meta" id="card-location">Earth / Online</div>
+                  </div>
                 </div>
                 <div class="id-qr" id="card-qr"></div>
               </div>
@@ -291,14 +393,16 @@
           </div>
         </div>
 
-        <div style="margin-top: 2rem;">
-          <h3 style="margin-bottom: 0.25rem;">Recent Swarm Citizens (Click any card to inspect)</h3>
+        <div style="margin-top: 1.75rem;">
+          <div class="section-tag">Swarm City Leaderboard</div>
+          <div class="leaderboard-strip" id="city-leaderboard"></div>
+          <h3 style="margin: 1rem 0 0.25rem;">Recent Swarm Citizens (Click any card to inspect)</h3>
           <div class="swarm-roster" id="swarm-roster"></div>
         </div>
       </div>
     </section>
 
-    <!-- 5. MANIFESTO & PEOPLE'S HELP BOARD -->
+    <!-- 7. MANIFESTO & PEOPLE'S HELP BOARD -->
     <section id="manifesto">
       <div class="container">
         <div class="section-header">
@@ -325,11 +429,17 @@
       </div>
       <div style="display: flex; gap: 0.8rem; align-items: center;">
         <a href="#fact-checks">Fact Checks</a>
+        <a href="#democracy-watch">Promises &amp; Audits</a>
         <a href="#citizen-id">Join Swarm</a>
         <a href="/admin" class="btn btn-sm btn-primary">Admin Login Portal</a>
       </div>
     </div>
   </footer>
+
+  <!-- Floating Panic / Triage Button -->
+  <button type="button" class="btn btn-panic floating-panic" id="floating-panic-btn">
+    ⚡ Stuck / Panicking?
+  </button>
 
   <!-- Submit Modal -->
   <div class="modal-backdrop" id="submit-modal" role="dialog" aria-modal="true" aria-labelledby="submit-modal-title">
@@ -365,6 +475,70 @@
         </div>
         <button type="submit" class="btn btn-primary" style="width: 100%;">Submit to Admin Review Queue</button>
       </form>
+    </div>
+  </div>
+
+  <!-- Civic Audit Modal -->
+  <div class="modal-backdrop" id="audit-modal" role="dialog" aria-modal="true" aria-labelledby="audit-modal-title">
+    <div class="modal">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.9rem;">
+        <h3 id="audit-modal-title" style="margin: 0;">File a Co-Signable Civic Audit</h3>
+        <button type="button" class="btn btn-sm" id="close-audit-modal">Close</button>
+      </div>
+      <form id="audit-form">
+        <div class="form-group">
+          <label for="aud-title">What Failed / Needs Public Audit? *</label>
+          <input class="form-control" id="aud-title" required maxlength="180" placeholder="e.g. Job recruiter asking for ₹1,500 deposit" />
+        </div>
+        <div class="form-group">
+          <label for="aud-category">Category</label>
+          <select class="form-control" id="aud-category">
+            <option>Job &amp; Internship Scam</option>
+            <option>Exam &amp; Education Audit</option>
+            <option>Local Infrastructure</option>
+            <option>Banking / Consumer Trap</option>
+            <option>Public Office / Portal Failure</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="aud-city">City / State *</label>
+          <input class="form-control" id="aud-city" required maxlength="80" placeholder="e.g. Delhi, DL" />
+        </div>
+        <div class="form-group">
+          <label for="aud-author">Your Name / Handle</label>
+          <input class="form-control" id="aud-author" maxlength="80" placeholder="e.g. Citizen Auditor" />
+        </div>
+        <div class="form-group">
+          <label for="aud-details">Factual Details *</label>
+          <textarea class="form-control" id="aud-details" required maxlength="2000" placeholder="Share dates, center/ward info, or verifiable facts (no personal phone numbers)."></textarea>
+        </div>
+        <div class="form-group">
+          <label for="aud-url">Evidence / Notice Link (optional)</label>
+          <input class="form-control" id="aud-url" maxlength="400" placeholder="https://..." />
+        </div>
+        <button type="submit" class="btn btn-primary" style="width: 100%;">Publish Audit for Community Co-Signing</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Panic / Triage Modal -->
+  <div class="modal-backdrop" id="panic-modal" role="dialog" aria-modal="true" aria-labelledby="panic-modal-title">
+    <div class="modal">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.9rem;">
+        <h3 id="panic-modal-title" style="margin: 0;">⚡ Calm Triage: Pick What's Happening</h3>
+        <button type="button" class="btn btn-sm" id="close-panic-modal">Close</button>
+      </div>
+      <div class="filter-row" id="panic-choices">
+        <button type="button" class="pill-btn" data-panic="scam">Got Scammed / Fake Job</button>
+        <button type="button" class="pill-btn" data-panic="money">Broke / Money Crisis</button>
+        <button type="button" class="pill-btn" data-panic="legal">Bank / Landlord / College</button>
+        <button type="button" class="pill-btn" data-panic="exam">Exam / Study Freeze</button>
+        <button type="button" class="pill-btn" data-panic="burnout">Overwhelmed / Doomscrolling</button>
+      </div>
+      <div id="panic-answer" class="highlight-box">
+        <strong>Choose one button above</strong>
+        You'll get the exact 10-minute next move without 40 minutes of noise.
+      </div>
     </div>
   </div>
 

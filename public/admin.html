@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="/styles.css" />
   <style>
     .admin-wrap {
-      max-width: 1220px;
+      max-width: 1240px;
       margin: 0 auto;
       padding: 1.5rem 1.25rem 3rem;
     }
@@ -73,6 +73,7 @@
         </span>
       </a>
       <div class="nav-links">
+        <a href="/api/admin/export" id="export-btn" class="btn btn-sm btn-teal" style="display: none;">Export JSON Backup</a>
         <a href="/" class="btn btn-sm">← View Live Site</a>
         <button type="button" id="logout-btn" class="btn btn-sm btn-dark" style="display: none;">Log Out</button>
       </div>
@@ -86,7 +87,7 @@
         <div class="section-tag">Restricted Command Desk</div>
         <h2 style="margin-top: 0.2rem;">Admin Password Login</h2>
         <p class="section-sub" style="margin-bottom: 1rem;">
-          Sign in to edit fact checks, democracy watch alerts, survival kits, civic templates, and community submissions.
+          Sign in to edit fact checks, promises, civic audits, survival kits, the zero-₹ vault, live polls, and site settings.
         </p>
         <form id="login-form">
           <div class="form-group">
@@ -108,18 +109,26 @@
 
     <!-- DASHBOARD VIEW -->
     <div id="dashboard-view" style="display: none;">
-      <div class="stats-grid" style="grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); margin-bottom: 1.5rem;">
+      <div class="stats-grid" style="grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-bottom: 1.5rem;">
         <div class="stat-card">
           <div class="stat-num" id="adm-stat-fc">0</div>
           <div class="stat-label">Fact Checks</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-num" id="adm-stat-promises">0</div>
+          <div class="stat-label">Promises</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-num" id="adm-stat-audits">0</div>
+          <div class="stat-label">Civic Audits</div>
         </div>
         <div class="stat-card">
           <div class="stat-num" id="adm-stat-kits">0</div>
           <div class="stat-label">Survival Kits</div>
         </div>
         <div class="stat-card">
-          <div class="stat-num" id="adm-stat-packs">0</div>
-          <div class="stat-label">Action Packs</div>
+          <div class="stat-num" id="adm-stat-vault">0</div>
+          <div class="stat-label">Vault Links</div>
         </div>
         <div class="stat-card">
           <div class="stat-num" id="adm-stat-pending">0</div>
@@ -127,17 +136,21 @@
         </div>
         <div class="stat-card">
           <div class="stat-num" id="adm-stat-members">0</div>
-          <div class="stat-label">Swarm Citizens</div>
+          <div class="stat-label">Citizens</div>
         </div>
       </div>
 
       <div class="filter-row" id="admin-tabs">
         <button type="button" class="pill-btn active" data-tab="fact-checks">Fact Checks</button>
+        <button type="button" class="pill-btn" data-tab="promises">Promises Tracker</button>
+        <button type="button" class="pill-btn" data-tab="audits">Civic Audits</button>
         <button type="button" class="pill-btn" data-tab="kits">Ministries &amp; Kits</button>
-        <button type="button" class="pill-btn" data-tab="packs">Civic Action Packs</button>
+        <button type="button" class="pill-btn" data-tab="packs">Action Packs</button>
+        <button type="button" class="pill-btn" data-tab="vault">Zero-₹ Vault</button>
         <button type="button" class="pill-btn" data-tab="queue">Community Queue</button>
+        <button type="button" class="pill-btn" data-tab="telemetry">Poll &amp; Telemetry</button>
         <button type="button" class="pill-btn" data-tab="settings">Manifesto &amp; Banner</button>
-        <button type="button" class="pill-btn" data-tab="security">Members &amp; Password</button>
+        <button type="button" class="pill-btn" data-tab="security">Members &amp; Security</button>
       </div>
 
       <!-- TAB: FACT CHECKS -->
@@ -188,6 +201,56 @@
           </form>
           <div class="admin-list" id="fc-list"></div>
         </div>
+      </div>
+
+      <!-- TAB: PROMISES -->
+      <div id="tab-promises" class="admin-tab-pane" style="display: none;">
+        <div class="admin-grid">
+          <form id="pr-form" class="tool-box">
+            <h3 id="pr-form-title" style="margin-top: 0;">Add Tracked Public Promise</h3>
+            <input type="hidden" id="pr-id" />
+            <div class="form-group">
+              <label for="pr-title">Promise / Commitment *</label>
+              <input class="form-control" id="pr-title" required />
+            </div>
+            <div class="form-group">
+              <label for="pr-authority">Authority / Body *</label>
+              <input class="form-control" id="pr-authority" required />
+            </div>
+            <div class="form-group">
+              <label for="pr-deadline">Deadline / Cycle</label>
+              <input class="form-control" id="pr-deadline" placeholder="e.g. Q4 2026" />
+            </div>
+            <div class="form-group">
+              <label for="pr-status">Status</label>
+              <select class="form-control" id="pr-status">
+                <option value="STILL WAITING">STILL WAITING</option>
+                <option value="DELAYED">DELAYED</option>
+                <option value="BROKEN">BROKEN</option>
+                <option value="KEPT">KEPT</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="pr-summary">Reality &amp; Receipts Summary *</label>
+              <textarea class="form-control" id="pr-summary" required></textarea>
+            </div>
+            <div class="form-group">
+              <label for="pr-receipt">Receipt / Source URL (optional)</label>
+              <input class="form-control" id="pr-receipt" placeholder="https://..." />
+            </div>
+            <label class="inline-check"><input type="checkbox" id="pr-published" checked /> Published</label>
+            <div style="display: flex; gap: 0.5rem;">
+              <button type="submit" class="btn btn-primary">Save Promise</button>
+              <button type="button" class="btn" id="pr-reset">New / Clear</button>
+            </div>
+          </form>
+          <div class="admin-list" id="pr-list"></div>
+        </div>
+      </div>
+
+      <!-- TAB: CIVIC AUDITS -->
+      <div id="tab-audits" class="admin-tab-pane" style="display: none;">
+        <div class="admin-list" id="audits-admin-list"></div>
       </div>
 
       <!-- TAB: KITS -->
@@ -283,9 +346,75 @@
         </div>
       </div>
 
+      <!-- TAB: ZERO-RUPEE VAULT -->
+      <div id="tab-vault" class="admin-tab-pane" style="display: none;">
+        <div class="admin-grid">
+          <form id="vault-form" class="tool-box">
+            <h3 id="vault-form-title" style="margin-top: 0;">Add Free Vault Resource</h3>
+            <input type="hidden" id="vault-id" />
+            <div class="form-group">
+              <label for="vault-title">Resource Title *</label>
+              <input class="form-control" id="vault-title" required />
+            </div>
+            <div class="form-group">
+              <label for="vault-category">Category</label>
+              <input class="form-control" id="vault-category" value="Civic & Legal Rights" />
+            </div>
+            <div class="form-group">
+              <label for="vault-cost">Cost Tag</label>
+              <input class="form-control" id="vault-cost" value="100% FREE" />
+            </div>
+            <div class="form-group">
+              <label for="vault-url">Official URL *</label>
+              <input class="form-control" id="vault-url" required placeholder="https://..." />
+            </div>
+            <div class="form-group">
+              <label for="vault-desc">Why It Helps *</label>
+              <textarea class="form-control" id="vault-desc" required></textarea>
+            </div>
+            <label class="inline-check"><input type="checkbox" id="vault-published" checked /> Published</label>
+            <div style="display: flex; gap: 0.5rem;">
+              <button type="submit" class="btn btn-primary">Save Vault Item</button>
+              <button type="button" class="btn" id="vault-reset">New / Clear</button>
+            </div>
+          </form>
+          <div class="admin-list" id="vault-admin-list"></div>
+        </div>
+      </div>
+
       <!-- TAB: COMMUNITY QUEUE -->
       <div id="tab-queue" class="admin-tab-pane" style="display: none;">
         <div class="admin-list" id="queue-list"></div>
+      </div>
+
+      <!-- TAB: POLL & TELEMETRY -->
+      <div id="tab-telemetry" class="admin-tab-pane" style="display: none;">
+        <div class="admin-grid">
+          <form id="poll-form" class="tool-box">
+            <h3 style="margin-top: 0;">Launch New Live Pulse Poll</h3>
+            <p class="section-sub" style="margin-bottom: 0.85rem;">Replaces the current homepage pulse poll immediately.</p>
+            <div class="form-group">
+              <label for="poll-q">Question *</label>
+              <input class="form-control" id="poll-q" required placeholder="e.g. Which topic do you want a Survival Kit for next?" />
+            </div>
+            <div class="form-group">
+              <label for="poll-opts">Options (1 per line, 2 to 6 options) *</label>
+              <textarea class="form-control" id="poll-opts" required placeholder="Rent &amp; deposit fights&#10;Freelance / client non-payment&#10;Exam rechecking scams&#10;AI tools for resumes"></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary">Publish New Poll</button>
+          </form>
+
+          <div class="admin-list">
+            <div class="admin-item">
+              <h3 style="margin-top:0;">Top Visitor Search Terms</h3>
+              <div id="search-logs-list"></div>
+            </div>
+            <div class="admin-item">
+              <h3 style="margin-top:0;">Admin Audit Log (Recent Activity)</h3>
+              <div id="audit-logs-list"></div>
+            </div>
+          </div>
+        </div>
       </div>
 
       <!-- TAB: MANIFESTO & SITE SETTINGS -->
@@ -313,13 +442,13 @@
         </form>
       </div>
 
-      <!-- TAB: MEMBERS & PASSWORD -->
+      <!-- TAB: MEMBERS & SECURITY -->
       <div id="tab-security" class="admin-tab-pane" style="display: none;">
         <div class="admin-grid">
           <form id="password-form" class="tool-box">
             <h3 style="margin-top: 0;">Change Admin Password</h3>
             <p class="section-sub" style="margin-bottom: 0.9rem;">
-              Stored securely in SQLite using scrypt hashing. Overrides the default env password immediately.
+              Stored securely using scrypt hashing. Overrides the default env password immediately.
             </p>
             <div class="form-group">
               <label for="pw-current">Current Password</label>

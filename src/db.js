@@ -67,6 +67,7 @@ const SCHEMA_SQL = `
     satirical_title TEXT NOT NULL,
     motto TEXT DEFAULT '',
     badges_json TEXT DEFAULT '["First-Responder", "Fact-Checker"]',
+    avatar_icon TEXT DEFAULT 'shield',
     is_verified INTEGER DEFAULT 1,
     created_at TEXT DEFAULT (datetime('now'))
   );
@@ -80,6 +81,66 @@ const SCHEMA_SQL = `
     details TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'APPROVED', 'REJECTED')),
     admin_note TEXT DEFAULT '',
+    created_at TEXT DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS promises (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    authority TEXT NOT NULL,
+    deadline TEXT DEFAULT '',
+    status TEXT NOT NULL CHECK (status IN ('KEPT', 'DELAYED', 'BROKEN', 'STILL WAITING')),
+    summary TEXT NOT NULL,
+    receipt_url TEXT DEFAULT '',
+    is_published INTEGER DEFAULT 1,
+    created_at TEXT DEFAULT (datetime('now')),
+    updated_at TEXT DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS civic_audits (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    category TEXT NOT NULL,
+    city TEXT NOT NULL,
+    details TEXT NOT NULL,
+    evidence_url TEXT DEFAULT '',
+    author_name TEXT DEFAULT 'Citizen Auditor',
+    cosign_count INTEGER DEFAULT 1,
+    status TEXT NOT NULL DEFAULT 'OPEN' CHECK (status IN ('OPEN', 'VERIFIED', 'RESOLVED', 'HIDDEN')),
+    created_at TEXT DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS vault_resources (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    category TEXT NOT NULL,
+    description TEXT NOT NULL,
+    url TEXT NOT NULL,
+    cost_tag TEXT DEFAULT '100% FREE',
+    is_published INTEGER DEFAULT 1,
+    created_at TEXT DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS polls (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    question TEXT NOT NULL,
+    options_json TEXT NOT NULL,
+    is_active INTEGER DEFAULT 1,
+    created_at TEXT DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS search_logs (
+    term TEXT PRIMARY KEY,
+    hits INTEGER DEFAULT 1,
+    last_searched_at TEXT DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS audit_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    action TEXT NOT NULL,
+    target_type TEXT NOT NULL,
+    target_id TEXT DEFAULT '',
+    summary TEXT NOT NULL,
     created_at TEXT DEFAULT (datetime('now'))
   );
 `;
@@ -151,9 +212,18 @@ function createTursoAdapter(url, authToken) {
   };
 }
 
+async function runMigrations(db) {
+  // Safely add new columns to existing Turso/local tables without breaking older schemas.
+  const memberCols = await db.all('PRAGMA table_info(members)');
+  const hasAvatarIcon = memberCols.some((c) => c.name === 'avatar_icon');
+  if (!hasAvatarIcon) {
+    await db.exec("ALTER TABLE members ADD COLUMN avatar_icon TEXT DEFAULT 'shield'");
+  }
+}
+
 /**
  * Initialize either Turso (when TURSO_DATABASE_URL is configured) or local SQLite,
- * ensure schema exists, and seed starter data if empty.
+ * ensure schema + migrations exist, and seed starter data if empty.
  */
 export async function initDb(dbPath) {
   const tursoUrl = (process.env.TURSO_DATABASE_URL || '').trim();
@@ -161,6 +231,7 @@ export async function initDb(dbPath) {
 
   const db = tursoUrl ? createTursoAdapter(tursoUrl, tursoToken) : createLocalAdapter(dbPath);
   await db.exec(SCHEMA_SQL);
+  await runMigrations(db);
   await seedInitialData(db);
   return db;
 }
@@ -173,7 +244,7 @@ async function seedInitialData(db) {
       ['site_tagline', "The People's Ministry — By the Overworked. For the Overwhelmed."],
       [
         'alert_banner',
-        'DEMOCRACY WATCH: Verify before you forward. Check our live Fact-Check Desk or submit a viral claim for review.'
+        'DEMOCRACY WATCH: Verify before you forward. Export Fact-Check Posters, track broken promises, or file an RTI in 2 minutes.'
       ],
       ['alert_enabled', '1'],
       [
@@ -380,8 +451,8 @@ async function seedInitialData(db) {
   const memberCount = (await db.get('SELECT COUNT(*) AS c FROM members')).c;
   if (Number(memberCount) === 0) {
     const memSql = `
-      INSERT INTO members (member_code, name, location, ministry, satirical_title, motto, badges_json, is_verified)
-      VALUES (?, ?, ?, ?, ?, ?, ?, 1)
+      INSERT INTO members (member_code, name, location, ministry, satirical_title, motto, badges_json, avatar_icon, is_verified)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
     `;
     await db.run(memSql, [
       'JSW-2026-0001',
@@ -390,7 +461,8 @@ async function seedInitialData(db) {
       'Ministry of Democracy & Truth',
       'Chief Receipt Collector',
       'Verify twice, forward once.',
-      JSON.stringify(['Founding Swarm', 'Fact-Checker', 'RTI Rookie'])
+      JSON.stringify(['Founding Swarm', 'Fact-Checker', 'RTI Rookie']),
+      'megaphone'
     ]);
     await db.run(memSql, [
       'JSW-2026-0002',
@@ -399,7 +471,8 @@ async function seedInitialData(db) {
       'Ministry of Burnt-Out Brains',
       'Minister of Naps & Deadlines',
       'Surviving on chai and 10-minute timers.',
-      JSON.stringify(['10-Min Survivor', 'Anti-Guru'])
+      JSON.stringify(['10-Min Survivor', 'Anti-Guru']),
+      'chai'
     ]);
     await db.run(memSql, [
       'JSW-2026-0003',
@@ -408,7 +481,8 @@ async function seedInitialData(db) {
       'Ministry of Confusing Paperwork',
       'Inspector of Hidden Fees',
       'Show me the terms & conditions.',
-      JSON.stringify(['Ombudsman Slayer', 'Swarm Helper'])
+      JSON.stringify(['Ombudsman Slayer', 'Swarm Helper']),
+      'scales'
     ]);
     await db.run(memSql, [
       'JSW-2026-0004',
@@ -417,7 +491,8 @@ async function seedInitialData(db) {
       'Ministry of Being Broke',
       'Secretary of Zero-BS Budgets',
       'No ₹9999 courses, just math.',
-      JSON.stringify(['Scam Spotter', 'Anti-Guru'])
+      JSON.stringify(['Scam Spotter', 'Anti-Guru']),
+      'roach'
     ]);
   }
 
@@ -442,6 +517,132 @@ async function seedInitialData(db) {
       'Viral video claiming new traffic fine rules double automatically overnight',
       'Seeing a lot of WhatsApp forwards about automatic double fines without notice—can the Admin Desk verify the actual official gazette rule?',
       'PENDING'
+    ]);
+  }
+
+  const promiseCount = (await db.get('SELECT COUNT(*) AS c FROM promises')).c;
+  if (Number(promiseCount) === 0) {
+    const pSql = `
+      INSERT INTO promises (title, authority, deadline, status, summary, receipt_url, is_published)
+      VALUES (?, ?, ?, ?, ?, ?, 1)
+    `;
+    await db.run(pSql, [
+      'Publish Monthly Youth Employment & Vacancy Audit Dashboard',
+      'Public Recruitment & Labour Desk',
+      'Q4 2026',
+      'DELAYED',
+      'Open department-wise vacancy vs. filled-post tracker promised to prevent multi-year exam delays; partial PDFs released without unified API/dashboard.',
+      'https://mospi.gov.in'
+    ]);
+    await db.run(pSql, [
+      'Zero-Fee Re-Evaluation on Proven Answer-Key Errors',
+      'National Exam Conducting Bodies',
+      '2026 Cycle',
+      'STILL WAITING',
+      'Students continue paying per-question challenge fees even when official final keys confirm errors in published options.',
+      ''
+    ]);
+    await db.run(pSql, [
+      'Mandatory 24-Hour Digital Payment Failed-Transaction Auto-Reversal',
+      'Banking & Payments Ombudsman Framework',
+      'Active Policy',
+      'KEPT',
+      'Regulated payment rails require T+1 / T+5 automatic reversal for failed UPI/card debits, with per-day penalty compensation on delays.',
+      ''
+    ]);
+  }
+
+  const auditCount = (await db.get('SELECT COUNT(*) AS c FROM civic_audits')).c;
+  if (Number(auditCount) === 0) {
+    const aSql = `
+      INSERT INTO civic_audits (title, category, city, details, evidence_url, author_name, cosign_count, status)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `;
+    await db.run(aSql, [
+      'Recruiters demanding ₹1,200 "ID & laptop security fee" on Telegram',
+      'Job & Internship Scam',
+      'Bengaluru, KA',
+      'Multiple fresh graduates received identical fake offer PDFs using misspelled domain emails and asking for UPI deposits before onboarding.',
+      '',
+      'Nikhil V.',
+      19,
+      'VERIFIED'
+    ]);
+    await db.run(aSql, [
+      'Exam center biometric failure delayed start by 95 mins without extra time',
+      'Exam & Education Audit',
+      'Patna, BR',
+      'Lab B terminals froze during check-in; candidates lost writing minutes while invigilators lacked backup offline verification sheets.',
+      '',
+      'Sneha K.',
+      14,
+      'OPEN'
+    ]);
+    await db.run(aSql, [
+      'Newly tarred ward road washed out in first week of rain',
+      'Local Infrastructure',
+      'Pune, MH',
+      'No contractor board or work-order number displayed on site; preparing a 3-question municipal RTI for inspection logs.',
+      '',
+      'Aarav M.',
+      9,
+      'OPEN'
+    ]);
+  }
+
+  const vaultCount = (await db.get('SELECT COUNT(*) AS c FROM vault_resources')).c;
+  if (Number(vaultCount) === 0) {
+    const vSql = `
+      INSERT INTO vault_resources (title, category, description, url, cost_tag, is_published)
+      VALUES (?, ?, ?, ?, ?, 1)
+    `;
+    await db.run(vSql, [
+      'RTI Online (Central Government Portal)',
+      'Civic & Legal Rights',
+      'Official portal to file Right to Information applications and first appeals to central ministries online.',
+      'https://rtionline.gov.in',
+      '₹10 STATUTORY FEE'
+    ]);
+    await db.run(vSql, [
+      'RBI Complaint Management System (CMS)',
+      'Consumer & Banking',
+      'Escalate unresolved bank, UPI, credit card, or NBFC complaints directly to the Banking Ombudsman after 30 days.',
+      'https://cms.rbi.org.in',
+      '100% FREE'
+    ]);
+    await db.run(vSql, [
+      'National Consumer Helpline (NCH)',
+      'Consumer & Banking',
+      'Official portal to log e-commerce, telecom, landlord, or hidden-fee consumer disputes with ticket tracking.',
+      'https://consumerhelpline.gov.in',
+      '100% FREE'
+    ]);
+    await db.run(vSql, [
+      'freeCodeCamp & CS50 Open Learning',
+      'Skills (Zero Guru Tax)',
+      'World-class programming, web dev, and data certifications completely free—never pay influencers for beginner basics.',
+      'https://www.freecodecamp.org',
+      '100% FREE'
+    ]);
+    await db.run(vSql, [
+      'NALSA Free Legal Aid Services',
+      'Civic & Legal Rights',
+      'National Legal Services Authority offering free legal representation and advice to eligible citizens.',
+      'https://nalsa.gov.in',
+      '100% FREE'
+    ]);
+  }
+
+  const pollCount = (await db.get('SELECT COUNT(*) AS c FROM polls')).c;
+  if (Number(pollCount) === 0) {
+    await db.run('INSERT INTO polls (question, options_json, is_active) VALUES (?, ?, 1)', [
+      'Biggest broken-system headache hitting people right now?',
+      JSON.stringify([
+        { id: 'jobs', label: 'Fake job scams & unpaid internships', votes: 24 },
+        { id: 'exams', label: 'Exam leaks, delays & rechecking fees', votes: 31 },
+        { id: 'misinfo', label: 'WhatsApp fake news & doctored stats', votes: 18 },
+        { id: 'fees', label: 'Hidden bank / rent / consumer traps', votes: 15 }
+      ])
     ]);
   }
 }

@@ -31,6 +31,9 @@ const MIME_TYPES = {
 const VALID_VERDICTS = new Set(['FALSE', 'MISLEADING', 'NEEDS CONTEXT', 'VERIFIED']);
 const VALID_SUB_TYPES = new Set(['FACT_CHECK_REQUEST', 'HELP_TIP', 'CIVIC_ISSUE']);
 const VALID_SUB_STATUS = new Set(['PENDING', 'APPROVED', 'REJECTED']);
+const VALID_PROMISE_STATUS = new Set(['KEPT', 'DELAYED', 'BROKEN', 'STILL WAITING']);
+const VALID_AUDIT_STATUS = new Set(['OPEN', 'VERIFIED', 'RESOLVED', 'HIDDEN']);
+const VALID_AVATARS = new Set(['shield', 'roach', 'owl', 'megaphone', 'chai', 'scales']);
 
 /**
  * Load simple KEY=VALUE pairs from .env if present (without overriding existing env vars).
@@ -108,6 +111,13 @@ function parseJsonArray(raw, fallback = []) {
   return fallback;
 }
 
+async function recordAudit(db, action, targetType, targetId, summary) {
+  await db.run(
+    'INSERT INTO audit_logs (action, target_type, target_id, summary) VALUES (?, ?, ?, ?)',
+    [action, targetType, String(targetId ?? ''), safeStr(summary, 300)]
+  );
+}
+
 async function formatSettings(db) {
   const rows = await db.all('SELECT key, value FROM site_settings WHERE key != ?', ['admin_password_hash']);
   const map = {};
@@ -146,6 +156,7 @@ function hydrateMember(row) {
     satirical_title: row.satirical_title,
     motto: row.motto,
     badges,
+    avatar_icon: VALID_AVATARS.has(row.avatar_icon) ? row.avatar_icon : 'shield',
     is_verified: Boolean(row.is_verified),
     created_at: row.created_at
   };
@@ -179,6 +190,23 @@ function hydratePack(row) {
     is_published: Boolean(row.is_published),
     created_at: row.created_at,
     updated_at: row.updated_at
+  };
+}
+
+function hydratePoll(row) {
+  if (!row) return null;
+  let options = [];
+  try {
+    options = JSON.parse(row.options_json || '[]');
+  } catch {
+    options = [];
+  }
+  return {
+    id: Number(row.id),
+    question: row.question,
+    options,
+    is_active: Boolean(row.is_active),
+    created_at: row.created_at
   };
 }
 
@@ -223,16 +251,39 @@ export async function createAppServer(dbPath = path.join(ROOT_DIR, 'data', 'jant
 
       // --- PUBLIC API ---
       if (pathname === '/api/bootstrap' && method === 'GET') {
-        const [settings, factChecks, kitsRows, packsRows, approvedSubmissions, membersRows, totalRow] =
-          await Promise.all([
-            formatSettings(db),
-            db.all('SELECT * FROM fact_checks WHERE is_published = 1 ORDER BY is_featured DESC, id DESC'),
-            db.all('SELECT * FROM survival_kits WHERE is_published = 1 ORDER BY id DESC'),
-            db.all('SELECT * FROM action_packs WHERE is_published = 1 ORDER BY id DESC'),
-            db.all("SELECT * FROM community_submissions WHERE status = 'APPROVED' ORDER BY id DESC LIMIT 30"),
-            db.all('SELECT * FROM members ORDER BY id DESC LIMIT 24'),
-            db.get('SELECT COUNT(*) AS c FROM members')
-          ]);
+        const [
+          settings,
+          factChecks,
+          kitsRows,
+          packsRows,
+          approvedSubmissions,
+          membersRows,
+          totalRow,
+          promises,
+          civicAudits,
+          vaultResources,
+          pollRow,
+          cityLeaderboard
+        ] = await Promise.all([
+          formatSettings(db),
+          db.all('SELECT * FROM fact_checks WHERE is_published = 1 ORDER BY is_featured DESC, id DESC'),
+          db.all('SELECT * FROM survival_kits WHERE is_published = 1 ORDER BY id DESC'),
+          db.all('SELECT * FROM action_packs WHERE is_published = 1 ORDER BY id DESC'),
+          db.all("SELECT * FROM community_submissions WHERE status = 'APPROVED' ORDER BY id DESC LIMIT 30"),
+          db.all('SELECT * FROM members ORDER BY id DESC LIMIT 24'),
+          db.get('SELECT COUNT(*) AS c FROM members'),
+          db.all('SELECT * FROM promises WHERE is_published = 1 ORDER BY id DESC'),
+          db.all("SELECT * FROM civic_audits WHERE status != 'HIDDEN' ORDER BY cosign_count DESC, id DESC LIMIT 40"),
+          db.all('SELECT * FROM vault_resources WHERE is_published = 1 ORDER BY id DESC'),
+          db.get('SELECT * FROM polls WHERE is_active = 1 ORDER BY id DESC LIMIT 1'),
+          db.all(
+            `SELECT location, COUNT(*) AS count
+             FROM members
+             GROUP BY location
+             ORDER BY count DESC, location ASC
+             LIMIT 10`
+          )
+        ]);
 
         const survivalKits = kitsRows.map(hydrateKit);
         const actionPacks = packsRows.map(hydratePack);
@@ -246,11 +297,19 @@ export async function createAppServer(dbPath = path.join(ROOT_DIR, 'data', 'jant
           action_packs: actionPacks,
           community_board: approvedSubmissions,
           members,
+          promises,
+          civic_audits: civicAudits,
+          vault_resources: vaultResources,
+          active_poll: hydratePoll(pollRow),
+          city_leaderboard: cityLeaderboard.map((c) => ({ location: c.location, count: Number(c.count) })),
           stats: {
             total_members: totalMembers,
             total_fact_checks: factChecks.length,
             total_kits: survivalKits.length,
-            total_packs: actionPacks.length
+            total_packs: actionPacks.length,
+            total_promises: promises.length,
+            total_audits: civicAudits.length,
+            total_vault: vaultResources.length
           }
         });
       }
@@ -270,6 +329,7 @@ export async function createAppServer(dbPath = path.join(ROOT_DIR, 'data', 'jant
         const satirical_title = safeStr(body.satirical_title, 80) || 'Chief Receipt Collector';
         const motto = safeStr(body.motto, 160);
         const badges = parseJsonArray(body.badges, ['Swarm Citizen', 'Fact-Checker']).slice(0, 4);
+        const avatar_icon = VALID_AVATARS.has(body.avatar_icon) ? body.avatar_icon : 'shield';
 
         if (!name || name.length < 2) {
           return sendJson(res, 400, { error: 'Please enter a name (at least 2 characters).' });
@@ -280,9 +340,9 @@ export async function createAppServer(dbPath = path.join(ROOT_DIR, 'data', 'jant
         const memberCode = `JSW-2026-${String(nextSeq).padStart(4, '0')}`;
 
         const info = await db.run(
-          `INSERT INTO members (member_code, name, location, ministry, satirical_title, motto, badges_json, is_verified)
-           VALUES (?, ?, ?, ?, ?, ?, ?, 1)`,
-          [memberCode, name, location, ministry, satirical_title, motto, JSON.stringify(badges)]
+          `INSERT INTO members (member_code, name, location, ministry, satirical_title, motto, badges_json, avatar_icon, is_verified)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+          [memberCode, name, location, ministry, satirical_title, motto, JSON.stringify(badges), avatar_icon]
         );
 
         const created = await db.get('SELECT * FROM members WHERE id = ?', [info.lastInsertRowid]);
@@ -317,6 +377,73 @@ export async function createAppServer(dbPath = path.join(ROOT_DIR, 'data', 'jant
         return sendJson(res, 201, { submission: row });
       }
 
+      // Civic Audits (Public create + "+1 Happened to Me" co-sign)
+      if (pathname === '/api/audits' && method === 'POST') {
+        const body = await readJsonBody(req);
+        const title = safeStr(body.title, 180);
+        const category = safeStr(body.category, 80) || 'Local Infrastructure';
+        const city = safeStr(body.city, 80) || 'India / Online';
+        const details = safeStr(body.details, 2000);
+        const evidence_url = safeStr(body.evidence_url, 400);
+        const author_name = safeStr(body.author_name, 80) || 'Citizen Auditor';
+
+        if (!title || !details) {
+          return sendJson(res, 400, { error: 'Issue title and details are required.' });
+        }
+
+        const info = await db.run(
+          `INSERT INTO civic_audits (title, category, city, details, evidence_url, author_name, cosign_count, status)
+           VALUES (?, ?, ?, ?, ?, ?, 1, 'OPEN')`,
+          [title, category, city, details, evidence_url, author_name]
+        );
+        const audit = await db.get('SELECT * FROM civic_audits WHERE id = ?', [info.lastInsertRowid]);
+        return sendJson(res, 201, { audit });
+      }
+
+      const cosignMatch = pathname.match(/^\/api\/audits\/(\d+)\/cosign$/);
+      if (cosignMatch && method === 'POST') {
+        const id = Number(cosignMatch[1]);
+        const existing = await db.get('SELECT * FROM civic_audits WHERE id = ?', [id]);
+        if (!existing || existing.status === 'HIDDEN') {
+          return sendJson(res, 404, { error: 'Civic audit not found' });
+        }
+        await db.run('UPDATE civic_audits SET cosign_count = cosign_count + 1 WHERE id = ?', [id]);
+        const updated = await db.get('SELECT * FROM civic_audits WHERE id = ?', [id]);
+        return sendJson(res, 200, { audit: updated });
+      }
+
+      // Live Pulse Poll Vote
+      const pollVoteMatch = pathname.match(/^\/api\/polls\/(\d+)\/vote$/);
+      if (pollVoteMatch && method === 'POST') {
+        const id = Number(pollVoteMatch[1]);
+        const body = await readJsonBody(req);
+        const optionId = safeStr(body.option_id, 60);
+        const pollRow = await db.get('SELECT * FROM polls WHERE id = ? AND is_active = 1', [id]);
+        if (!pollRow) return sendJson(res, 404, { error: 'Active poll not found' });
+
+        const options = JSON.parse(pollRow.options_json || '[]');
+        const target = options.find((o) => o.id === optionId);
+        if (!target) return sendJson(res, 400, { error: 'Invalid poll option' });
+
+        target.votes = Number(target.votes || 0) + 1;
+        await db.run('UPDATE polls SET options_json = ? WHERE id = ?', [JSON.stringify(options), id]);
+        return sendJson(res, 200, { poll: hydratePoll(await db.get('SELECT * FROM polls WHERE id = ?', [id])) });
+      }
+
+      // Search Telemetry
+      if (pathname === '/api/telemetry/search' && method === 'POST') {
+        const body = await readJsonBody(req);
+        const term = safeStr(body.term, 60).toLowerCase();
+        if (term.length >= 2) {
+          await db.run(
+            `INSERT INTO search_logs (term, hits, last_searched_at) VALUES (?, 1, datetime('now'))
+             ON CONFLICT(term) DO UPDATE SET hits = hits + 1, last_searched_at = datetime('now')`,
+            [term]
+          );
+        }
+        return sendJson(res, 200, { ok: true });
+      }
+
       // --- ADMIN AUTH ---
       if (pathname === '/api/admin/me' && method === 'GET') {
         const sess = await getSession(db, req);
@@ -329,6 +456,7 @@ export async function createAppServer(dbPath = path.join(ROOT_DIR, 'data', 'jant
           return sendJson(res, 401, { error: 'Incorrect admin password.' });
         }
         const sess = await createSession(db);
+        await recordAudit(db, 'LOGIN', 'admin_session', '', 'Admin unlocked command panel');
         return sendJson(
           res,
           200,
@@ -355,13 +483,32 @@ export async function createAppServer(dbPath = path.join(ROOT_DIR, 'data', 'jant
         }
 
         if (pathname === '/api/admin/overview' && method === 'GET') {
-          const [settings, fact_checks, kitsRows, packsRows, submissions, membersRows] = await Promise.all([
+          const [
+            settings,
+            fact_checks,
+            kitsRows,
+            packsRows,
+            submissions,
+            membersRows,
+            promises,
+            civic_audits,
+            vault_resources,
+            pollsRows,
+            search_logs,
+            audit_logs
+          ] = await Promise.all([
             formatSettings(db),
             db.all('SELECT * FROM fact_checks ORDER BY id DESC'),
             db.all('SELECT * FROM survival_kits ORDER BY id DESC'),
             db.all('SELECT * FROM action_packs ORDER BY id DESC'),
             db.all('SELECT * FROM community_submissions ORDER BY id DESC'),
-            db.all('SELECT * FROM members ORDER BY id DESC')
+            db.all('SELECT * FROM members ORDER BY id DESC'),
+            db.all('SELECT * FROM promises ORDER BY id DESC'),
+            db.all('SELECT * FROM civic_audits ORDER BY cosign_count DESC, id DESC'),
+            db.all('SELECT * FROM vault_resources ORDER BY id DESC'),
+            db.all('SELECT * FROM polls ORDER BY id DESC'),
+            db.all('SELECT * FROM search_logs ORDER BY hits DESC, last_searched_at DESC LIMIT 25'),
+            db.all('SELECT * FROM audit_logs ORDER BY id DESC LIMIT 40')
           ]);
 
           return sendJson(res, 200, {
@@ -370,7 +517,48 @@ export async function createAppServer(dbPath = path.join(ROOT_DIR, 'data', 'jant
             survival_kits: kitsRows.map(hydrateKit),
             action_packs: packsRows.map(hydratePack),
             submissions,
+            members: membersRows.map(hydrateMember),
+            promises,
+            civic_audits,
+            vault_resources,
+            polls: pollsRows.map(hydratePoll),
+            search_logs,
+            audit_logs
+          });
+        }
+
+        // Full JSON Backup Export
+        if (pathname === '/api/admin/export' && method === 'GET') {
+          const [settings, fact_checks, kitsRows, packsRows, submissions, membersRows, promises, civic_audits, vault_resources, pollsRows] =
+            await Promise.all([
+              formatSettings(db),
+              db.all('SELECT * FROM fact_checks ORDER BY id DESC'),
+              db.all('SELECT * FROM survival_kits ORDER BY id DESC'),
+              db.all('SELECT * FROM action_packs ORDER BY id DESC'),
+              db.all('SELECT * FROM community_submissions ORDER BY id DESC'),
+              db.all('SELECT * FROM members ORDER BY id DESC'),
+              db.all('SELECT * FROM promises ORDER BY id DESC'),
+              db.all('SELECT * FROM civic_audits ORDER BY id DESC'),
+              db.all('SELECT * FROM vault_resources ORDER BY id DESC'),
+              db.all('SELECT * FROM polls ORDER BY id DESC')
+            ]);
+
+          await recordAudit(db, 'EXPORT', 'database', 'all', 'Exported full JSON database backup');
+          const backup = {
+            exported_at: new Date().toISOString(),
+            settings,
+            fact_checks,
+            survival_kits: kitsRows.map(hydrateKit),
+            action_packs: packsRows.map(hydratePack),
+            promises,
+            civic_audits,
+            vault_resources,
+            polls: pollsRows.map(hydratePoll),
+            community_submissions: submissions,
             members: membersRows.map(hydrateMember)
+          };
+          return sendJson(res, 200, backup, {
+            'Content-Disposition': `attachment; filename="jantaswarm-backup-${new Date().toISOString().slice(0, 10)}.json"`
           });
         }
 
@@ -396,6 +584,7 @@ export async function createAppServer(dbPath = path.join(ROOT_DIR, 'data', 'jant
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [claim, verdict, category, summary, evidence, source_url, action_tip, is_featured, is_published]
           );
+          await recordAudit(db, 'CREATE', 'fact_check', info.lastInsertRowid, `${verdict}: ${claim.slice(0, 80)}`);
 
           const item = await db.get('SELECT * FROM fact_checks WHERE id = ?', [info.lastInsertRowid]);
           return sendJson(res, 201, { item });
@@ -425,12 +614,14 @@ export async function createAppServer(dbPath = path.join(ROOT_DIR, 'data', 'jant
                WHERE id=?`,
               [claim, verdict, category, summary, evidence, source_url, action_tip, is_featured, is_published, id]
             );
+            await recordAudit(db, 'UPDATE', 'fact_check', id, `Updated verdict=${verdict}`);
 
             return sendJson(res, 200, { item: await db.get('SELECT * FROM fact_checks WHERE id = ?', [id]) });
           }
 
           if (method === 'DELETE') {
             await db.run('DELETE FROM fact_checks WHERE id = ?', [id]);
+            await recordAudit(db, 'DELETE', 'fact_check', id, `Deleted fact check: ${existing.claim.slice(0, 80)}`);
             return sendJson(res, 200, { deleted: true });
           }
         }
@@ -456,6 +647,7 @@ export async function createAppServer(dbPath = path.join(ROOT_DIR, 'data', 'jant
              VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
             [ministry, title, tldr, bare_minimum_10m, guru_lie, JSON.stringify(steps), script_template, is_published]
           );
+          await recordAudit(db, 'CREATE', 'survival_kit', info.lastInsertRowid, title);
 
           const item = hydrateKit(await db.get('SELECT * FROM survival_kits WHERE id = ?', [info.lastInsertRowid]));
           return sendJson(res, 201, { item });
@@ -488,6 +680,7 @@ export async function createAppServer(dbPath = path.join(ROOT_DIR, 'data', 'jant
                WHERE id=?`,
               [ministry, title, tldr, bare_minimum_10m, guru_lie, steps_json, script_template, is_published, id]
             );
+            await recordAudit(db, 'UPDATE', 'survival_kit', id, title);
 
             return sendJson(res, 200, {
               item: hydrateKit(await db.get('SELECT * FROM survival_kits WHERE id = ?', [id]))
@@ -496,6 +689,7 @@ export async function createAppServer(dbPath = path.join(ROOT_DIR, 'data', 'jant
 
           if (method === 'DELETE') {
             await db.run('DELETE FROM survival_kits WHERE id = ?', [id]);
+            await recordAudit(db, 'DELETE', 'survival_kit', id, existing.title);
             return sendJson(res, 200, { deleted: true });
           }
         }
@@ -520,6 +714,7 @@ export async function createAppServer(dbPath = path.join(ROOT_DIR, 'data', 'jant
              VALUES (?, ?, ?, ?, ?, ?, ?)`,
             [title, category, urgency, description, JSON.stringify(checklist), template_text, is_published]
           );
+          await recordAudit(db, 'CREATE', 'action_pack', info.lastInsertRowid, title);
 
           const item = hydratePack(await db.get('SELECT * FROM action_packs WHERE id = ?', [info.lastInsertRowid]));
           return sendJson(res, 201, { item });
@@ -550,6 +745,7 @@ export async function createAppServer(dbPath = path.join(ROOT_DIR, 'data', 'jant
                WHERE id=?`,
               [title, category, urgency, description, checklist_json, template_text, is_published, id]
             );
+            await recordAudit(db, 'UPDATE', 'action_pack', id, title);
 
             return sendJson(res, 200, {
               item: hydratePack(await db.get('SELECT * FROM action_packs WHERE id = ?', [id]))
@@ -558,8 +754,165 @@ export async function createAppServer(dbPath = path.join(ROOT_DIR, 'data', 'jant
 
           if (method === 'DELETE') {
             await db.run('DELETE FROM action_packs WHERE id = ?', [id]);
+            await recordAudit(db, 'DELETE', 'action_pack', id, existing.title);
             return sendJson(res, 200, { deleted: true });
           }
+        }
+
+        // Promises Tracker CRUD
+        if (pathname === '/api/admin/promises' && method === 'POST') {
+          const body = await readJsonBody(req);
+          const title = safeStr(body.title, 220);
+          const authority = safeStr(body.authority, 120) || 'Public Authority';
+          const deadline = safeStr(body.deadline, 60);
+          const status = VALID_PROMISE_STATUS.has(body.status) ? body.status : 'STILL WAITING';
+          const summary = safeStr(body.summary, 1500);
+          const receipt_url = safeStr(body.receipt_url, 400);
+          const is_published = body.is_published === false ? 0 : 1;
+
+          if (!title || !summary) {
+            return sendJson(res, 400, { error: 'Title and summary are required.' });
+          }
+
+          const info = await db.run(
+            `INSERT INTO promises (title, authority, deadline, status, summary, receipt_url, is_published)
+             VALUES (?, ?, ?, ?, ?, ?, ?)`,
+            [title, authority, deadline, status, summary, receipt_url, is_published]
+          );
+          await recordAudit(db, 'CREATE', 'promise', info.lastInsertRowid, `${status}: ${title}`);
+          return sendJson(res, 201, { item: await db.get('SELECT * FROM promises WHERE id = ?', [info.lastInsertRowid]) });
+        }
+
+        const promiseMatch = pathname.match(/^\/api\/admin\/promises\/(\d+)$/);
+        if (promiseMatch) {
+          const id = Number(promiseMatch[1]);
+          const existing = await db.get('SELECT * FROM promises WHERE id = ?', [id]);
+          if (!existing) return sendJson(res, 404, { error: 'Promise item not found' });
+
+          if (method === 'PUT') {
+            const body = await readJsonBody(req);
+            const title = body.title !== undefined ? safeStr(body.title, 220) : existing.title;
+            const authority = body.authority !== undefined ? safeStr(body.authority, 120) : existing.authority;
+            const deadline = body.deadline !== undefined ? safeStr(body.deadline, 60) : existing.deadline;
+            const status = VALID_PROMISE_STATUS.has(body.status) ? body.status : existing.status;
+            const summary = body.summary !== undefined ? safeStr(body.summary, 1500) : existing.summary;
+            const receipt_url = body.receipt_url !== undefined ? safeStr(body.receipt_url, 400) : existing.receipt_url;
+            const is_published =
+              body.is_published !== undefined ? (body.is_published ? 1 : 0) : existing.is_published;
+
+            await db.run(
+              `UPDATE promises
+               SET title=?, authority=?, deadline=?, status=?, summary=?, receipt_url=?, is_published=?, updated_at=datetime('now')
+               WHERE id=?`,
+              [title, authority, deadline, status, summary, receipt_url, is_published, id]
+            );
+            await recordAudit(db, 'UPDATE', 'promise', id, `${status}: ${title}`);
+            return sendJson(res, 200, { item: await db.get('SELECT * FROM promises WHERE id = ?', [id]) });
+          }
+
+          if (method === 'DELETE') {
+            await db.run('DELETE FROM promises WHERE id = ?', [id]);
+            await recordAudit(db, 'DELETE', 'promise', id, existing.title);
+            return sendJson(res, 200, { deleted: true });
+          }
+        }
+
+        // Civic Audits Moderation
+        const adminAuditMatch = pathname.match(/^\/api\/admin\/audits\/(\d+)$/);
+        if (adminAuditMatch) {
+          const id = Number(adminAuditMatch[1]);
+          const existing = await db.get('SELECT * FROM civic_audits WHERE id = ?', [id]);
+          if (!existing) return sendJson(res, 404, { error: 'Civic audit not found' });
+
+          if (method === 'PUT') {
+            const body = await readJsonBody(req);
+            const status = VALID_AUDIT_STATUS.has(body.status) ? body.status : existing.status;
+            await db.run('UPDATE civic_audits SET status = ? WHERE id = ?', [status, id]);
+            await recordAudit(db, 'UPDATE', 'civic_audit', id, `Status -> ${status}`);
+            return sendJson(res, 200, { item: await db.get('SELECT * FROM civic_audits WHERE id = ?', [id]) });
+          }
+
+          if (method === 'DELETE') {
+            await db.run('DELETE FROM civic_audits WHERE id = ?', [id]);
+            await recordAudit(db, 'DELETE', 'civic_audit', id, existing.title);
+            return sendJson(res, 200, { deleted: true });
+          }
+        }
+
+        // Zero-Rupee Vault CRUD
+        if (pathname === '/api/admin/vault' && method === 'POST') {
+          const body = await readJsonBody(req);
+          const title = safeStr(body.title, 180);
+          const category = safeStr(body.category, 80) || 'Civic & Legal Rights';
+          const description = safeStr(body.description, 1000);
+          const urlVal = safeStr(body.url, 400);
+          const cost_tag = safeStr(body.cost_tag, 40) || '100% FREE';
+          const is_published = body.is_published === false ? 0 : 1;
+
+          if (!title || !description || !urlVal) {
+            return sendJson(res, 400, { error: 'Title, description, and URL are required.' });
+          }
+
+          const info = await db.run(
+            `INSERT INTO vault_resources (title, category, description, url, cost_tag, is_published)
+             VALUES (?, ?, ?, ?, ?, ?)`,
+            [title, category, description, urlVal, cost_tag, is_published]
+          );
+          await recordAudit(db, 'CREATE', 'vault_resource', info.lastInsertRowid, title);
+          return sendJson(res, 201, { item: await db.get('SELECT * FROM vault_resources WHERE id = ?', [info.lastInsertRowid]) });
+        }
+
+        const vaultMatch = pathname.match(/^\/api\/admin\/vault\/(\d+)$/);
+        if (vaultMatch) {
+          const id = Number(vaultMatch[1]);
+          const existing = await db.get('SELECT * FROM vault_resources WHERE id = ?', [id]);
+          if (!existing) return sendJson(res, 404, { error: 'Vault resource not found' });
+
+          if (method === 'PUT') {
+            const body = await readJsonBody(req);
+            const title = body.title !== undefined ? safeStr(body.title, 180) : existing.title;
+            const category = body.category !== undefined ? safeStr(body.category, 80) : existing.category;
+            const description = body.description !== undefined ? safeStr(body.description, 1000) : existing.description;
+            const urlVal = body.url !== undefined ? safeStr(body.url, 400) : existing.url;
+            const cost_tag = body.cost_tag !== undefined ? safeStr(body.cost_tag, 40) : existing.cost_tag;
+            const is_published =
+              body.is_published !== undefined ? (body.is_published ? 1 : 0) : existing.is_published;
+
+            await db.run(
+              `UPDATE vault_resources SET title=?, category=?, description=?, url=?, cost_tag=?, is_published=? WHERE id=?`,
+              [title, category, description, urlVal, cost_tag, is_published, id]
+            );
+            await recordAudit(db, 'UPDATE', 'vault_resource', id, title);
+            return sendJson(res, 200, { item: await db.get('SELECT * FROM vault_resources WHERE id = ?', [id]) });
+          }
+
+          if (method === 'DELETE') {
+            await db.run('DELETE FROM vault_resources WHERE id = ?', [id]);
+            await recordAudit(db, 'DELETE', 'vault_resource', id, existing.title);
+            return sendJson(res, 200, { deleted: true });
+          }
+        }
+
+        // Polls Management
+        if (pathname === '/api/admin/polls' && method === 'POST') {
+          const body = await readJsonBody(req);
+          const question = safeStr(body.question, 240);
+          const rawOpts = parseJsonArray(body.options);
+          if (!question || rawOpts.length < 2) {
+            return sendJson(res, 400, { error: 'Poll question and at least 2 options are required.' });
+          }
+          const options = rawOpts.slice(0, 6).map((label, idx) => ({
+            id: `opt_${idx + 1}`,
+            label: safeStr(label, 120),
+            votes: 0
+          }));
+          await db.run('UPDATE polls SET is_active = 0');
+          const info = await db.run('INSERT INTO polls (question, options_json, is_active) VALUES (?, ?, 1)', [
+            question,
+            JSON.stringify(options)
+          ]);
+          await recordAudit(db, 'CREATE', 'poll', info.lastInsertRowid, question);
+          return sendJson(res, 201, { poll: hydratePoll(await db.get('SELECT * FROM polls WHERE id = ?', [info.lastInsertRowid])) });
         }
 
         // Community Submissions Moderation
@@ -589,6 +942,13 @@ export async function createAppServer(dbPath = path.join(ROOT_DIR, 'data', 'jant
               );
               promotedFactCheck = await db.get('SELECT * FROM fact_checks WHERE id = ?', [info.lastInsertRowid]);
             }
+            await recordAudit(
+              db,
+              body.promote_to_fact_check ? 'PROMOTE' : 'MODERATE',
+              'submission',
+              id,
+              `${status}: ${existing.title.slice(0, 70)}`
+            );
 
             return sendJson(res, 200, {
               submission: await db.get('SELECT * FROM community_submissions WHERE id = ?', [id]),
@@ -598,6 +958,7 @@ export async function createAppServer(dbPath = path.join(ROOT_DIR, 'data', 'jant
 
           if (method === 'DELETE') {
             await db.run('DELETE FROM community_submissions WHERE id = ?', [id]);
+            await recordAudit(db, 'DELETE', 'submission', id, existing.title);
             return sendJson(res, 200, { deleted: true });
           }
         }
@@ -613,6 +974,7 @@ export async function createAppServer(dbPath = path.join(ROOT_DIR, 'data', 'jant
             const body = await readJsonBody(req);
             const is_verified = body.is_verified !== undefined ? (body.is_verified ? 1 : 0) : existing.is_verified;
             await db.run('UPDATE members SET is_verified = ? WHERE id = ?', [is_verified, id]);
+            await recordAudit(db, 'UPDATE', 'member', id, `${existing.member_code} verified=${is_verified}`);
             return sendJson(res, 200, {
               member: hydrateMember(await db.get('SELECT * FROM members WHERE id = ?', [id]))
             });
@@ -620,6 +982,7 @@ export async function createAppServer(dbPath = path.join(ROOT_DIR, 'data', 'jant
 
           if (method === 'DELETE') {
             await db.run('DELETE FROM members WHERE id = ?', [id]);
+            await recordAudit(db, 'DELETE', 'member', id, existing.member_code);
             return sendJson(res, 200, { deleted: true });
           }
         }
@@ -649,6 +1012,7 @@ export async function createAppServer(dbPath = path.join(ROOT_DIR, 'data', 'jant
               .filter((item) => item.title && item.body);
             await db.run(upsertSql, ['manifesto_json', JSON.stringify(clean)]);
           }
+          await recordAudit(db, 'UPDATE', 'site_settings', 'global', 'Updated site banner, tagline, or manifesto');
 
           return sendJson(res, 200, { settings: await formatSettings(db) });
         }
@@ -672,6 +1036,7 @@ export async function createAppServer(dbPath = path.join(ROOT_DIR, 'data', 'jant
              ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')`,
             [hashed]
           );
+          await recordAudit(db, 'SECURITY', 'admin_password', '', 'Rotated admin login password');
 
           return sendJson(res, 200, { updated: true });
         }

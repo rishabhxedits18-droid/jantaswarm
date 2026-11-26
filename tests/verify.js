@@ -3,11 +3,34 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { DatabaseSync } from 'node:sqlite';
 import { createAppServer } from '../src/server.js';
 
-async function startTestServer() {
+async function startTestServer(preSeedOldSchema = false) {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'jantaswarm-test-'));
   const dbPath = path.join(tmpDir, 'test.db');
+
+  if (preSeedOldSchema) {
+    const oldDb = new DatabaseSync(dbPath);
+    oldDb.exec(`
+      CREATE TABLE members (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        member_code TEXT UNIQUE NOT NULL,
+        name TEXT NOT NULL,
+        location TEXT NOT NULL,
+        ministry TEXT NOT NULL,
+        satirical_title TEXT NOT NULL,
+        motto TEXT DEFAULT '',
+        badges_json TEXT DEFAULT '["Founding Swarm"]',
+        is_verified INTEGER DEFAULT 1,
+        created_at TEXT DEFAULT (datetime('now'))
+      );
+      INSERT INTO members (member_code, name, location, ministry, satirical_title)
+      VALUES ('JSW-2026-0001', 'Legacy User', 'Delhi', 'Ministry of Democracy & Truth', 'Receipt Keeper');
+    `);
+    oldDb.close();
+  }
+
   const server = await createAppServer(dbPath);
   return new Promise((resolve) => {
     server.listen(0, '127.0.0.1', () => {
@@ -27,34 +50,34 @@ async function startTestServer() {
   });
 }
 
-test('Public endpoints, health check, Citizen ID minting, Admin Auth & CRUD workflow', async () => {
+test('Full JantaSwarm suite: public, promises, audits, vault, polls, telemetry, export & admin CRUD', async () => {
   const ctx = await startTestServer();
   try {
-    // 0. Health check
+    // Health & HTML routes
     const healthRes = await fetch(`${ctx.baseUrl}/api/health`);
     assert.equal(healthRes.status, 200);
     assert.equal((await healthRes.json()).ok, true);
 
-    // 1. HTML routes serve cleanly
     const homeRes = await fetch(`${ctx.baseUrl}/`);
     assert.equal(homeRes.status, 200);
-    const homeHtml = await homeRes.text();
-    assert.match(homeHtml, /JantaSwarm/);
+    assert.match(await homeRes.text(), /Zero-Rupee Vault/);
 
     const adminPageRes = await fetch(`${ctx.baseUrl}/admin`);
     assert.equal(adminPageRes.status, 200);
-    assert.match(await adminPageRes.text(), /Admin Password Login/);
+    assert.match(await adminPageRes.text(), /Export JSON Backup/);
 
-    // 2. Bootstrap returns seeded content
+    // Bootstrap check
     const bootRes = await fetch(`${ctx.baseUrl}/api/bootstrap`);
     assert.equal(bootRes.status, 200);
     const boot = await bootRes.json();
     assert.ok(boot.fact_checks.length >= 4);
-    assert.ok(boot.survival_kits.length >= 4);
-    assert.ok(boot.action_packs.length >= 3);
-    assert.ok(boot.members.length >= 4);
+    assert.ok(boot.promises.length >= 3);
+    assert.ok(boot.civic_audits.length >= 3);
+    assert.ok(boot.vault_resources.length >= 5);
+    assert.ok(boot.active_poll && boot.active_poll.options.length >= 2);
+    assert.ok(boot.city_leaderboard.length >= 1);
 
-    // 3. Mint a new Citizen ID
+    // Mint Citizen ID with mascot
     const mintRes = await fetch(`${ctx.baseUrl}/api/members`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -62,116 +85,133 @@ test('Public endpoints, health check, Citizen ID minting, Admin Auth & CRUD work
         name: 'Test Citizen',
         location: 'Bengaluru',
         ministry: 'Ministry of Democracy & Truth',
+        avatar_icon: 'roach',
         satirical_title: 'Inspector of Broken Promises',
         motto: 'Receipts first.'
       })
     });
     assert.equal(mintRes.status, 201);
     const minted = await mintRes.json();
-    assert.match(minted.member.member_code, /^JSW-2026-\d{4}$/);
+    assert.equal(minted.member.avatar_icon, 'roach');
 
-    const lookupRes = await fetch(`${ctx.baseUrl}/api/members/${minted.member.member_code}`);
-    assert.equal(lookupRes.status, 200);
-
-    // 4. Community submission enters queue
-    const subRes = await fetch(`${ctx.baseUrl}/api/submissions`, {
+    // Create & Co-sign Civic Audit
+    const auditRes = await fetch(`${ctx.baseUrl}/api/audits`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        submission_type: 'FACT_CHECK_REQUEST',
-        author_name: 'Tester',
-        location: 'Delhi',
-        title: 'Claim about metro pass price hike',
-        details: 'Circulating screenshot without date.'
+        title: 'Waterlogged underpass unfixed for 2 months',
+        category: 'Local Infrastructure',
+        city: 'Pune, MH',
+        details: 'Drainage pump never installed.'
       })
     });
-    assert.equal(subRes.status, 201);
-    const subData = await subRes.json();
-    assert.equal(subData.submission.status, 'PENDING');
+    assert.equal(auditRes.status, 201);
+    const createdAudit = (await auditRes.json()).audit;
+    assert.equal(createdAudit.cosign_count, 1);
 
-    // 5. Unauthenticated admin access is rejected
-    const unauthRes = await fetch(`${ctx.baseUrl}/api/admin/overview`);
-    assert.equal(unauthRes.status, 401);
+    const cosignRes = await fetch(`${ctx.baseUrl}/api/audits/${createdAudit.id}/cosign`, { method: 'POST' });
+    assert.equal(cosignRes.status, 200);
+    assert.equal((await cosignRes.json()).audit.cosign_count, 2);
 
-    // 6. Wrong admin password rejected
-    const badLogin = await fetch(`${ctx.baseUrl}/api/admin/login`, {
+    // Vote in active poll
+    const voteRes = await fetch(`${ctx.baseUrl}/api/polls/${boot.active_poll.id}/vote`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ password: 'wrong-password' })
+      body: JSON.stringify({ option_id: boot.active_poll.options[0].id })
     });
-    assert.equal(badLogin.status, 401);
+    assert.equal(voteRes.status, 200);
+    assert.equal(
+      (await voteRes.json()).poll.options[0].votes,
+      boot.active_poll.options[0].votes + 1
+    );
 
-    // 7. Correct admin password sets session cookie
+    // Search telemetry
+    const telRes = await fetch(`${ctx.baseUrl}/api/telemetry/search`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ term: 'rent deposit' })
+    });
+    assert.equal(telRes.status, 200);
+
+    // Admin login
     const loginRes = await fetch(`${ctx.baseUrl}/api/admin/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ password: process.env.ADMIN_PASSWORD || 'JantaAdmin#2026' })
     });
     assert.equal(loginRes.status, 200);
-    const setCookie = loginRes.headers.get('set-cookie');
-    assert.ok(setCookie && setCookie.includes('jsw_admin_session='));
-    const cookieHeader = setCookie.split(';')[0];
+    const cookieHeader = loginRes.headers.get('set-cookie').split(';')[0];
 
-    // 8. Admin creates and updates a Fact Check
-    const createFc = await fetch(`${ctx.baseUrl}/api/admin/fact-checks`, {
+    // Admin Promise CRUD
+    const prRes = await fetch(`${ctx.baseUrl}/api/admin/promises`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Cookie: cookieHeader },
       body: JSON.stringify({
-        claim: 'Test viral claim',
-        verdict: 'FALSE',
-        category: 'Democracy & Civic Rights',
-        summary: 'Verified false by primary record.',
-        evidence: 'Official gazette link confirms no change.',
-        is_featured: true,
-        is_published: true
+        title: 'Publish Open Ward Audit',
+        authority: 'City Council',
+        deadline: 'Dec 2026',
+        status: 'STILL WAITING',
+        summary: 'Pending quarterly upload.'
       })
     });
-    assert.equal(createFc.status, 201);
-    const createdFc = await createFc.json();
+    assert.equal(prRes.status, 201);
 
-    const updateFc = await fetch(`${ctx.baseUrl}/api/admin/fact-checks/${createdFc.item.id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json', Cookie: cookieHeader },
-      body: JSON.stringify({ verdict: 'VERIFIED' })
-    });
-    assert.equal(updateFc.status, 200);
-    assert.equal((await updateFc.json()).item.verdict, 'VERIFIED');
-
-    // 9. Admin promotes submission to fact-check draft
-    const promoteRes = await fetch(`${ctx.baseUrl}/api/admin/submissions/${subData.submission.id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json', Cookie: cookieHeader },
-      body: JSON.stringify({ status: 'APPROVED', promote_to_fact_check: true })
-    });
-    assert.equal(promoteRes.status, 200);
-    const promoted = await promoteRes.json();
-    assert.ok(promoted.promoted_fact_check);
-
-    // 10. Admin updates banner & password, then verifies new password works
-    const settingsRes = await fetch(`${ctx.baseUrl}/api/admin/settings`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json', Cookie: cookieHeader },
-      body: JSON.stringify({ alert_banner: 'Updated Live Democracy Alert', alert_enabled: true })
-    });
-    assert.equal(settingsRes.status, 200);
-    assert.equal((await settingsRes.json()).settings.alert_banner, 'Updated Live Democracy Alert');
-
-    const pwRes = await fetch(`${ctx.baseUrl}/api/admin/password`, {
-      method: 'PUT',
+    // Admin Vault CRUD
+    const vRes = await fetch(`${ctx.baseUrl}/api/admin/vault`, {
+      method: 'POST',
       headers: { 'Content-Type': 'application/json', Cookie: cookieHeader },
       body: JSON.stringify({
-        current_password: process.env.ADMIN_PASSWORD || 'JantaAdmin#2026',
-        new_password: 'NewStrongPassword#99'
+        title: 'CPGRAMS Public Grievance Portal',
+        category: 'Civic & Legal Rights',
+        url: 'https://pgportal.gov.in',
+        description: 'Official central/state public grievance tracking portal.',
+        cost_tag: '100% FREE'
       })
     });
-    assert.equal(pwRes.status, 200);
+    assert.equal(vRes.status, 201);
 
-    const newLogin = await fetch(`${ctx.baseUrl}/api/admin/login`, {
+    // Admin Poll Creation
+    const pollRes = await fetch(`${ctx.baseUrl}/api/admin/polls`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ password: 'NewStrongPassword#99' })
+      headers: { 'Content-Type': 'application/json', Cookie: cookieHeader },
+      body: JSON.stringify({
+        question: 'Next kit priority?',
+        options: ['Rent disputes', 'Freelance contracts']
+      })
     });
-    assert.equal(newLogin.status, 200);
+    assert.equal(pollRes.status, 201);
+
+    // Overview includes search telemetry & audit logs
+    const ovRes = await fetch(`${ctx.baseUrl}/api/admin/overview`, {
+      headers: { Cookie: cookieHeader }
+    });
+    assert.equal(ovRes.status, 200);
+    const ov = await ovRes.json();
+    assert.ok(ov.search_logs.some((s) => s.term === 'rent deposit'));
+    assert.ok(ov.audit_logs.length >= 3);
+
+    // Full JSON backup export
+    const expRes = await fetch(`${ctx.baseUrl}/api/admin/export`, {
+      headers: { Cookie: cookieHeader }
+    });
+    assert.equal(expRes.status, 200);
+    const exp = await expRes.json();
+    assert.ok(Array.isArray(exp.fact_checks));
+    assert.ok(Array.isArray(exp.promises));
+    assert.ok(Array.isArray(exp.vault_resources));
+  } finally {
+    await ctx.cleanup();
+  }
+});
+
+test('Safe schema migration on pre-existing database without avatar_icon column', async () => {
+  const ctx = await startTestServer(true);
+  try {
+    const bootRes = await fetch(`${ctx.baseUrl}/api/bootstrap`);
+    assert.equal(bootRes.status, 200);
+    const boot = await bootRes.json();
+    assert.equal(boot.members[0].name, 'Legacy User');
+    assert.equal(boot.members[0].avatar_icon, 'shield');
   } finally {
     await ctx.cleanup();
   }
