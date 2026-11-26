@@ -1,0 +1,17 @@
+{
+  "name": "jantaswarm",
+  "version": "1.0.0",
+  "description": "JantaSwarm — The People's Ministry: Civic fact-checks, democracy watch, survival kits, everyday tools, and digital citizen IDs.",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node tests/verify.js"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "dependencies": {
+    "@libsql/client": "^0.18.0"
+  }
+}

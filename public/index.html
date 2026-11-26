@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JantaSwarm — The People's Ministry</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="alert-bar" class="alert-bar" style="display: none;">
+    <span class="alert-pill">Live Dispatch</span>
+    <span id="alert-text"></span>
+  </div>
+
+  <header class="navbar">
+    <div class="nav-inner">
+      <a href="#top" class="brand">
+        <span class="brand-mark">JS</span>
+        <span>
+          <span id="nav-site-name">JantaSwarm</span>
+          <span class="brand-sub">The People's Ministry</span>
+        </span>
+      </a>
+      <nav class="nav-links" aria-label="Main navigation">
+        <a href="#fact-checks">Fact-Check Desk</a>
+        <a href="#ministries">Ministries &amp; Kits</a>
+        <a href="#civic-tools">Action &amp; Tools</a>
+        <a href="#citizen-id">Citizen ID</a>
+        <a href="#manifesto">Manifesto</a>
+        <button type="button" id="open-submit-btn">+ Submit Claim / Tip</button>
+        <a href="/admin" class="btn btn-sm btn-dark">Admin Panel</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <div class="kicker">
+            <span class="live-dot"></span>
+            <span>People-Powered Truth &amp; Survival Hub</span>
+          </div>
+          <h1 id="hero-title">Verify the noise. Fix your life. Save democracy.</h1>
+          <p class="hero-lead" id="hero-tagline">
+            The People's Ministry — By the Overworked. For the Overwhelmed.
+          </p>
+          <div class="hero-actions">
+            <a href="#citizen-id" class="btn btn-primary">Mint Free Citizen ID</a>
+            <a href="#fact-checks" class="btn">Read Fact-Check Desk</a>
+            <button type="button" class="btn btn-teal" id="hero-submit-btn">Request a Fact Check</button>
+          </div>
+          <div class="search-box">
+            <input
+              type="search"
+              id="global-search"
+              placeholder="Search anything: RTI, exam leak, fake jobs, taxes, burnout..."
+              aria-label="Search fact checks, survival kits, and action packs"
+            />
+            <button type="button" class="btn btn-sm btn-dark" id="clear-search-btn">Clear</button>
+          </div>
+        </div>
+
+        <aside class="stats-panel" aria-label="Swarm live statistics">
+          <div class="section-tag">Live Swarm Telemetry</div>
+          <h3 style="margin: 0.2rem 0 0.85rem; font-size: 1.15rem;">Built by citizens, zero guru paywalls</h3>
+          <div class="stats-grid">
+            <div class="stat-card">
+              <div class="stat-num" id="stat-members">0</div>
+              <div class="stat-label">Swarm Citizens</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-num" id="stat-facts">0</div>
+              <div class="stat-label">Fact Checks</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-num" id="stat-kits">0</div>
+              <div class="stat-label">Survival Kits</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-num" id="stat-packs">0</div>
+              <div class="stat-label">Action Packs</div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- 1. FACT CHECK & DEMOCRACY WATCH -->
+    <section id="fact-checks">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <div class="section-tag">Ministry of Democracy &amp; Truth</div>
+            <h2>The People's Fact-Check Desk</h2>
+            <p class="section-sub">Viral claims checked against primary documents, public data, and receipts. Updated live by verified admins.</p>
+          </div>
+          <button type="button" class="btn btn-sm" id="fc-submit-trigger">Spot a Rumor? Submit It</button>
+        </div>
+
+        <div class="filter-row" id="verdict-filters">
+          <button type="button" class="pill-btn active" data-verdict="ALL">All Verdicts</button>
+          <button type="button" class="pill-btn" data-verdict="FALSE">FALSE</button>
+          <button type="button" class="pill-btn" data-verdict="MISLEADING">MISLEADING</button>
+          <button type="button" class="pill-btn" data-verdict="NEEDS CONTEXT">NEEDS CONTEXT</button>
+          <button type="button" class="pill-btn" data-verdict="VERIFIED">VERIFIED</button>
+        </div>
+
+        <div class="card-grid" id="fact-checks-grid"></div>
+      </div>
+    </section>
+
+    <!-- 2. MINISTRIES & ANTI-GURU SURVIVAL KITS -->
+    <section id="ministries">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <div class="section-tag">Anti-Guru Guild + Bare Minimum Guides</div>
+            <h2>The Ministries of Everyday Life</h2>
+            <p class="section-sub">Zero ₹9,999 courses. Every guide has a 30-second TL;DR, a 10-minute Bare Minimum move, and copy-paste scripts.</p>
+          </div>
+        </div>
+
+        <div class="filter-row" id="ministry-filters"></div>
+        <div class="card-grid" id="kits-grid"></div>
+      </div>
+    </section>
+
+    <!-- 3. CIVIC ACTION PACKS & MICRO-TOOLS -->
+    <section id="civic-tools">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <div class="section-tag">Receipts &amp; Everyday Micro-Tools</div>
+            <h2>Civic Action Packs &amp; Utility Desk</h2>
+            <p class="section-sub">Turn frustration into action: legal/RTI templates, voter checklists, a 10-minute focus sprint timer, and a survival budget splitter.</p>
+          </div>
+        </div>
+
+        <div class="split-layout">
+          <div id="action-packs-list" style="display: grid; gap: 1rem;"></div>
+
+          <div class="tool-box">
+            <div class="section-tag">Interactive Browser Tools</div>
+            <h3 style="margin: 0.2rem 0 0.85rem;">Instant People's Utility Kit</h3>
+            <div class="tool-tabs">
+              <button type="button" class="pill-btn active" data-tool="rti">RTI / Grievance Builder</button>
+              <button type="button" class="pill-btn" data-tool="timer">10-Min Bare Minimum Timer</button>
+              <button type="button" class="pill-btn" data-tool="budget">Survival Budget Splitter</button>
+            </div>
+
+            <!-- Tool 1: RTI Builder -->
+            <div id="tool-rti" class="tool-pane">
+              <div class="form-group">
+                <label for="rti-dept">Public Authority / Department</label>
+                <input class="form-control" id="rti-dept" placeholder="e.g. Municipal Corporation / State Exam Board" />
+              </div>
+              <div class="form-group">
+                <label for="rti-subject">Subject / Issue</label>
+                <input class="form-control" id="rti-subject" placeholder="e.g. Ward 14 Road Repair Budget & Inspection Log" />
+              </div>
+              <div class="form-group">
+                <label for="rti-questions">Specific Factual Questions (1 per line)</label>
+                <textarea class="form-control" id="rti-questions" placeholder="1. Copy of sanctioned work order&#10;2. Name of inspecting officer&#10;3. Date of completion audit"></textarea>
+              </div>
+              <div class="form-group">
+                <label for="rti-name">Your Name</label>
+                <input class="form-control" id="rti-name" placeholder="Citizen Name" />
+              </div>
+              <pre class="template-pre" id="rti-preview"></pre>
+              <div style="margin-top: 0.7rem; display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                <button type="button" class="btn btn-sm btn-primary" id="copy-rti-btn">Copy Draft</button>
+                <button type="button" class="btn btn-sm" id="download-rti-btn">Download .txt</button>
+              </div>
+            </div>
+
+            <!-- Tool 2: 10-Min Timer -->
+            <div id="tool-timer" class="tool-pane" style="display: none;">
+              <div class="form-group">
+                <label for="sprint-task">Your Ugly 10% Task Right Now</label>
+                <input class="form-control" id="sprint-task" placeholder="e.g. Fix 3 lines on my resume or file one complaint" />
+              </div>
+              <div class="timer-display" id="timer-display">10:00</div>
+              <div style="display: flex; gap: 0.5rem; justify-content: center; flex-wrap: wrap;">
+                <button type="button" class="btn btn-primary btn-sm" id="timer-start">Start Sprint</button>
+                <button type="button" class="btn btn-sm" id="timer-pause">Pause</button>
+                <button type="button" class="btn btn-sm" id="timer-reset">Reset 10:00</button>
+              </div>
+            </div>
+
+            <!-- Tool 3: Budget Splitter -->
+            <div id="tool-budget" class="tool-pane" style="display: none;">
+              <div class="form-group">
+                <label for="budget-income">Monthly Take-Home / Allowance (₹ or $)</label>
+                <input class="form-control" id="budget-income" type="number" min="0" value="30000" />
+              </div>
+              <div class="form-group">
+                <label for="budget-mode">Current Reality Mode</label>
+                <select class="form-control" id="budget-mode">
+                  <option value="survival">Tight / Survival Mode (70 / 20 / 10)</option>
+                  <option value="balanced">Balanced Rebuild (50 / 30 / 20)</option>
+                  <option value="debt">Debt Crush Mode (55 / 15 / 30)</option>
+                </select>
+              </div>
+              <div id="budget-output" class="highlight-box"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. CITIZEN ID STUDIO & SWARM ROSTER -->
+    <section id="citizen-id">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <div class="section-tag">Join The Swarm</div>
+            <h2>Mint Your Official Citizen ID Card</h2>
+            <p class="section-sub">Free forever. Pick a Ministry, claim an honest satirical title, download your PNG card, and join the live roster.</p>
+          </div>
+        </div>
+
+        <div class="id-studio">
+          <form id="member-form" class="tool-box">
+            <div class="form-group">
+              <label for="m-name">Citizen Name *</label>
+              <input class="form-control" id="m-name" required maxlength="80" placeholder="e.g. Priya Sharma" />
+            </div>
+            <div class="form-group">
+              <label for="m-location">City / State</label>
+              <input class="form-control" id="m-location" maxlength="80" placeholder="e.g. Delhi / Anywhere" />
+            </div>
+            <div class="form-group">
+              <label for="m-ministry">Ministry Department</label>
+              <select class="form-control" id="m-ministry">
+                <option>Ministry of Democracy &amp; Truth</option>
+                <option>Ministry of Being Broke</option>
+                <option>Ministry of Confusing Paperwork</option>
+                <option>Ministry of Burnt-Out Brains</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="m-title-select">Satirical Cabinet Title</label>
+              <select class="form-control" id="m-title-select">
+                <option value="Minister of Naps & Deadlines">Minister of Naps &amp; Deadlines</option>
+                <option value="Chief Spiral Officer">Chief Spiral Officer</option>
+                <option value="Inspector of Broken Promises">Inspector of Broken Promises</option>
+                <option value="Secretary of Zero-BS Budgets">Secretary of Zero-BS Budgets</option>
+                <option value="Deputy of Fact-Checking">Deputy of Fact-Checking</option>
+                <option value="Director of Surviving Mondays">Director of Surviving Mondays</option>
+                <option value="CUSTOM">Write my own custom title...</option>
+              </select>
+              <input
+                class="form-control"
+                id="m-title-custom"
+                style="display: none; margin-top: 0.45rem;"
+                maxlength="80"
+                placeholder="Enter your custom cabinet title"
+              />
+            </div>
+            <div class="form-group">
+              <label for="m-motto">Personal Motto (optional)</label>
+              <input class="form-control" id="m-motto" maxlength="160" placeholder="e.g. Verify twice, forward once." />
+            </div>
+            <button type="submit" class="btn btn-primary" style="width: 100%;">Mint Citizen ID &amp; Join Swarm</button>
+          </form>
+
+          <div>
+            <div class="citizen-card" id="citizen-card-preview">
+              <div class="id-header">
+                <div class="id-org">JANTASWARM // PEOPLE'S MINISTRY</div>
+                <div class="id-code" id="card-code">JSW-2026-PREVIEW</div>
+              </div>
+              <div class="id-body">
+                <div>
+                  <div class="id-name" id="card-name">Citizen Name</div>
+                  <div class="id-title" id="card-title">Minister of Naps &amp; Deadlines</div>
+                  <div class="id-meta" id="card-ministry">Ministry of Democracy &amp; Truth</div>
+                  <div class="id-meta" id="card-location">Earth / Online</div>
+                </div>
+                <div class="id-qr" id="card-qr"></div>
+              </div>
+              <div class="id-motto" id="card-motto">"Verify twice, forward once."</div>
+              <div class="id-badges" id="card-badges"></div>
+            </div>
+
+            <div style="margin-top: 1rem; display: flex; gap: 0.6rem; flex-wrap: wrap;">
+              <button type="button" class="btn btn-sm btn-dark" id="download-card-btn">Download PNG Card</button>
+              <button type="button" class="btn btn-sm" id="share-card-btn">Copy Share Link</button>
+            </div>
+          </div>
+        </div>
+
+        <div style="margin-top: 2rem;">
+          <h3 style="margin-bottom: 0.25rem;">Recent Swarm Citizens (Click any card to inspect)</h3>
+          <div class="swarm-roster" id="swarm-roster"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. MANIFESTO & PEOPLE'S HELP BOARD -->
+    <section id="manifesto">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <div class="section-tag">Why We Exist</div>
+            <h2>The Meme-ifesto &amp; People's Help Board</h2>
+            <p class="section-sub">Our core principles + peer-submitted survival tips verified by the Admin Desk.</p>
+          </div>
+          <button type="button" class="btn btn-sm btn-primary" id="board-submit-btn">+ Share a Tip or Claim</button>
+        </div>
+
+        <div class="manifesto-grid" id="manifesto-grid"></div>
+
+        <h3 style="margin: 2rem 0 0.85rem;">Community-Verified Tips &amp; Civic Dispatches</h3>
+        <div class="card-grid" id="community-board-grid"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <div>
+        <strong id="footer-site-name">JantaSwarm</strong> — Open Civic Truth, Everyday Survival &amp; Anti-Guru Guild.
+      </div>
+      <div style="display: flex; gap: 0.8rem; align-items: center;">
+        <a href="#fact-checks">Fact Checks</a>
+        <a href="#citizen-id">Join Swarm</a>
+        <a href="/admin" class="btn btn-sm btn-primary">Admin Login Portal</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Submit Modal -->
+  <div class="modal-backdrop" id="submit-modal" role="dialog" aria-modal="true" aria-labelledby="submit-modal-title">
+    <div class="modal">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.9rem;">
+        <h3 id="submit-modal-title" style="margin: 0;">Send to the People's Desk</h3>
+        <button type="button" class="btn btn-sm" id="close-submit-modal">Close</button>
+      </div>
+      <form id="submission-form">
+        <div class="form-group">
+          <label for="sub-type">Submission Type</label>
+          <select class="form-control" id="sub-type">
+            <option value="FACT_CHECK_REQUEST">Fact-Check Request (Verify a claim/rumor)</option>
+            <option value="HELP_TIP">Life / Survival Tip (Help others)</option>
+            <option value="CIVIC_ISSUE">Civic / Democracy Issue Report</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="sub-author">Your Name or Handle</label>
+          <input class="form-control" id="sub-author" maxlength="80" placeholder="e.g. Anonymous Citizen" />
+        </div>
+        <div class="form-group">
+          <label for="sub-location">City / State (optional)</label>
+          <input class="form-control" id="sub-location" maxlength="80" placeholder="e.g. Mumbai" />
+        </div>
+        <div class="form-group">
+          <label for="sub-title">Headline / Claim *</label>
+          <input class="form-control" id="sub-title" required maxlength="180" placeholder="What should we verify or share?" />
+        </div>
+        <div class="form-group">
+          <label for="sub-details">Details / Links / Context *</label>
+          <textarea class="form-control" id="sub-details" required maxlength="2000" placeholder="Drop source links, dates, or exact details..."></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary" style="width: 100%;">Submit to Admin Review Queue</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

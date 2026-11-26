@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JantaSwarm — Admin Command Panel</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <style>
+    .admin-wrap {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 1.5rem 1.25rem 3rem;
+    }
+    .login-card {
+      max-width: 440px;
+      margin: 4rem auto;
+      background: var(--surface);
+      border: var(--border);
+      box-shadow: var(--shadow-lg);
+      border-radius: 14px;
+      padding: 1.5rem;
+    }
+    .admin-grid {
+      display: grid;
+      grid-template-columns: 0.95fr 1.25fr;
+      gap: 1.35rem;
+      align-items: start;
+    }
+    .admin-list {
+      display: grid;
+      gap: 0.85rem;
+    }
+    .admin-item {
+      background: var(--surface);
+      border: var(--border);
+      box-shadow: 3px 3px 0 var(--ink);
+      border-radius: 10px;
+      padding: 0.95rem;
+    }
+    .item-actions {
+      display: flex;
+      gap: 0.45rem;
+      flex-wrap: wrap;
+      margin-top: 0.65rem;
+    }
+    .danger-btn {
+      background: #fee2e2;
+      color: #991b1b;
+    }
+    .inline-check {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-weight: 700;
+      font-size: 0.86rem;
+      margin-bottom: 0.7rem;
+    }
+    @media (max-width: 900px) {
+      .admin-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="navbar">
+    <div class="nav-inner">
+      <a href="/" class="brand">
+        <span class="brand-mark">JS</span>
+        <span>
+          <span>JantaSwarm Admin</span>
+          <span class="brand-sub">Truth &amp; Democracy CMS</span>
+        </span>
+      </a>
+      <div class="nav-links">
+        <a href="/" class="btn btn-sm">← View Live Site</a>
+        <button type="button" id="logout-btn" class="btn btn-sm btn-dark" style="display: none;">Log Out</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="admin-wrap">
+    <!-- LOGIN VIEW -->
+    <section id="login-view" style="border-bottom: none; padding: 0;">
+      <div class="login-card">
+        <div class="section-tag">Restricted Command Desk</div>
+        <h2 style="margin-top: 0.2rem;">Admin Password Login</h2>
+        <p class="section-sub" style="margin-bottom: 1rem;">
+          Sign in to edit fact checks, democracy watch alerts, survival kits, civic templates, and community submissions.
+        </p>
+        <form id="login-form">
+          <div class="form-group">
+            <label for="admin-password">Admin Password</label>
+            <input
+              type="password"
+              id="admin-password"
+              class="form-control"
+              required
+              autocomplete="current-password"
+              placeholder="Enter specified admin password"
+            />
+          </div>
+          <div id="login-error" style="color: #dc2626; font-weight: 700; font-size: 0.85rem; margin-bottom: 0.75rem;"></div>
+          <button type="submit" class="btn btn-primary" style="width: 100%;">Unlock Admin Panel</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- DASHBOARD VIEW -->
+    <div id="dashboard-view" style="display: none;">
+      <div class="stats-grid" style="grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); margin-bottom: 1.5rem;">
+        <div class="stat-card">
+          <div class="stat-num" id="adm-stat-fc">0</div>
+          <div class="stat-label">Fact Checks</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-num" id="adm-stat-kits">0</div>
+          <div class="stat-label">Survival Kits</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-num" id="adm-stat-packs">0</div>
+          <div class="stat-label">Action Packs</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-num" id="adm-stat-pending">0</div>
+          <div class="stat-label">Pending Queue</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-num" id="adm-stat-members">0</div>
+          <div class="stat-label">Swarm Citizens</div>
+        </div>
+      </div>
+
+      <div class="filter-row" id="admin-tabs">
+        <button type="button" class="pill-btn active" data-tab="fact-checks">Fact Checks</button>
+        <button type="button" class="pill-btn" data-tab="kits">Ministries &amp; Kits</button>
+        <button type="button" class="pill-btn" data-tab="packs">Civic Action Packs</button>
+        <button type="button" class="pill-btn" data-tab="queue">Community Queue</button>
+        <button type="button" class="pill-btn" data-tab="settings">Manifesto &amp; Banner</button>
+        <button type="button" class="pill-btn" data-tab="security">Members &amp; Password</button>
+      </div>
+
+      <!-- TAB: FACT CHECKS -->
+      <div id="tab-fact-checks" class="admin-tab-pane">
+        <div class="admin-grid">
+          <form id="fc-form" class="tool-box">
+            <h3 id="fc-form-title" style="margin-top: 0;">Add New Fact Check</h3>
+            <input type="hidden" id="fc-id" />
+            <div class="form-group">
+              <label for="fc-claim">Viral Claim / Statement *</label>
+              <textarea class="form-control" id="fc-claim" required></textarea>
+            </div>
+            <div class="form-group">
+              <label for="fc-verdict">Verdict</label>
+              <select class="form-control" id="fc-verdict">
+                <option value="FALSE">FALSE</option>
+                <option value="MISLEADING">MISLEADING</option>
+                <option value="NEEDS CONTEXT">NEEDS CONTEXT</option>
+                <option value="VERIFIED">VERIFIED</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="fc-category">Category</label>
+              <input class="form-control" id="fc-category" value="Democracy & Civic Rights" />
+            </div>
+            <div class="form-group">
+              <label for="fc-summary">Plain-English Reality Summary *</label>
+              <textarea class="form-control" id="fc-summary" required></textarea>
+            </div>
+            <div class="form-group">
+              <label for="fc-evidence">Evidence &amp; Data Receipts *</label>
+              <textarea class="form-control" id="fc-evidence" required></textarea>
+            </div>
+            <div class="form-group">
+              <label for="fc-source">Primary Source URL (optional)</label>
+              <input class="form-control" id="fc-source" placeholder="https://..." />
+            </div>
+            <div class="form-group">
+              <label for="fc-action">What Citizens Can Do</label>
+              <input class="form-control" id="fc-action" placeholder="Actionable tip for readers" />
+            </div>
+            <label class="inline-check"><input type="checkbox" id="fc-featured" /> Pin as Featured</label>
+            <label class="inline-check"><input type="checkbox" id="fc-published" checked /> Published on Live Site</label>
+            <div style="display: flex; gap: 0.5rem;">
+              <button type="submit" class="btn btn-primary">Save Fact Check</button>
+              <button type="button" class="btn" id="fc-reset">New / Clear</button>
+            </div>
+          </form>
+          <div class="admin-list" id="fc-list"></div>
+        </div>
+      </div>
+
+      <!-- TAB: KITS -->
+      <div id="tab-kits" class="admin-tab-pane" style="display: none;">
+        <div class="admin-grid">
+          <form id="kit-form" class="tool-box">
+            <h3 id="kit-form-title" style="margin-top: 0;">Add Survival Kit</h3>
+            <input type="hidden" id="kit-id" />
+            <div class="form-group">
+              <label for="kit-ministry">Ministry</label>
+              <select class="form-control" id="kit-ministry">
+                <option>Ministry of Democracy &amp; Truth</option>
+                <option>Ministry of Being Broke</option>
+                <option>Ministry of Confusing Paperwork</option>
+                <option>Ministry of Burnt-Out Brains</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="kit-title">Guide Title *</label>
+              <input class="form-control" id="kit-title" required />
+            </div>
+            <div class="form-group">
+              <label for="kit-tldr">30-Second TL;DR *</label>
+              <textarea class="form-control" id="kit-tldr" required></textarea>
+            </div>
+            <div class="form-group">
+              <label for="kit-10m">10-Minute Bare Minimum Move *</label>
+              <textarea class="form-control" id="kit-10m" required></textarea>
+            </div>
+            <div class="form-group">
+              <label for="kit-guru">Guru Lie (optional)</label>
+              <input class="form-control" id="kit-guru" />
+            </div>
+            <div class="form-group">
+              <label for="kit-steps">Playbook Steps (1 per line)</label>
+              <textarea class="form-control" id="kit-steps"></textarea>
+            </div>
+            <div class="form-group">
+              <label for="kit-script">Copy-Paste Script (optional)</label>
+              <textarea class="form-control" id="kit-script"></textarea>
+            </div>
+            <label class="inline-check"><input type="checkbox" id="kit-published" checked /> Published</label>
+            <div style="display: flex; gap: 0.5rem;">
+              <button type="submit" class="btn btn-primary">Save Survival Kit</button>
+              <button type="button" class="btn" id="kit-reset">New / Clear</button>
+            </div>
+          </form>
+          <div class="admin-list" id="kit-list"></div>
+        </div>
+      </div>
+
+      <!-- TAB: ACTION PACKS -->
+      <div id="tab-packs" class="admin-tab-pane" style="display: none;">
+        <div class="admin-grid">
+          <form id="pack-form" class="tool-box">
+            <h3 id="pack-form-title" style="margin-top: 0;">Add Civic Action Pack</h3>
+            <input type="hidden" id="pack-id" />
+            <div class="form-group">
+              <label for="pack-title">Pack Title *</label>
+              <input class="form-control" id="pack-title" required />
+            </div>
+            <div class="form-group">
+              <label for="pack-category">Category</label>
+              <input class="form-control" id="pack-category" value="Saving Democracy & RTI" />
+            </div>
+            <div class="form-group">
+              <label for="pack-urgency">Urgency Tag</label>
+              <select class="form-control" id="pack-urgency">
+                <option value="ESSENTIAL">ESSENTIAL</option>
+                <option value="HIGH IMPACT">HIGH IMPACT</option>
+                <option value="URGENT">URGENT</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="pack-desc">Description *</label>
+              <textarea class="form-control" id="pack-desc" required></textarea>
+            </div>
+            <div class="form-group">
+              <label for="pack-checklist">Checklist Items (1 per line)</label>
+              <textarea class="form-control" id="pack-checklist"></textarea>
+            </div>
+            <div class="form-group">
+              <label for="pack-template">Copy-Paste Template *</label>
+              <textarea class="form-control" id="pack-template" required></textarea>
+            </div>
+            <label class="inline-check"><input type="checkbox" id="pack-published" checked /> Published</label>
+            <div style="display: flex; gap: 0.5rem;">
+              <button type="submit" class="btn btn-primary">Save Action Pack</button>
+              <button type="button" class="btn" id="pack-reset">New / Clear</button>
+            </div>
+          </form>
+          <div class="admin-list" id="pack-list"></div>
+        </div>
+      </div>
+
+      <!-- TAB: COMMUNITY QUEUE -->
+      <div id="tab-queue" class="admin-tab-pane" style="display: none;">
+        <div class="admin-list" id="queue-list"></div>
+      </div>
+
+      <!-- TAB: MANIFESTO & SITE SETTINGS -->
+      <div id="tab-settings" class="admin-tab-pane" style="display: none;">
+        <form id="settings-form" class="tool-box" style="max-width: 780px;">
+          <h3 style="margin-top: 0;">Live Site Banner, Tagline &amp; Manifesto</h3>
+          <div class="form-group">
+            <label for="set-name">Site Name</label>
+            <input class="form-control" id="set-name" />
+          </div>
+          <div class="form-group">
+            <label for="set-tagline">Hero Tagline</label>
+            <input class="form-control" id="set-tagline" />
+          </div>
+          <div class="form-group">
+            <label for="set-banner">Top Alert Dispatch Banner</label>
+            <input class="form-control" id="set-banner" />
+          </div>
+          <label class="inline-check"><input type="checkbox" id="set-banner-enabled" /> Show Top Alert Banner</label>
+          <div class="form-group">
+            <label for="set-manifesto">Manifesto Planks (JSON array of {num, title, body})</label>
+            <textarea class="form-control" id="set-manifesto" style="min-height: 210px; font-family: var(--font-mono); font-size: 0.8rem;"></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary">Save Site Settings</button>
+        </form>
+      </div>
+
+      <!-- TAB: MEMBERS & PASSWORD -->
+      <div id="tab-security" class="admin-tab-pane" style="display: none;">
+        <div class="admin-grid">
+          <form id="password-form" class="tool-box">
+            <h3 style="margin-top: 0;">Change Admin Password</h3>
+            <p class="section-sub" style="margin-bottom: 0.9rem;">
+              Stored securely in SQLite using scrypt hashing. Overrides the default env password immediately.
+            </p>
+            <div class="form-group">
+              <label for="pw-current">Current Password</label>
+              <input type="password" class="form-control" id="pw-current" required />
+            </div>
+            <div class="form-group">
+              <label for="pw-next">New Password (min 8 chars)</label>
+              <input type="password" class="form-control" id="pw-next" required minlength="8" />
+            </div>
+            <button type="submit" class="btn btn-primary">Update Password</button>
+          </form>
+
+          <div>
+            <h3 style="margin-top: 0;">Registered Swarm Citizens</h3>
+            <div class="admin-list" id="members-list"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div class="toast" id="toast"></div>
+  <script type="module" src="/admin.js"></script>
+</body>
+</html>
